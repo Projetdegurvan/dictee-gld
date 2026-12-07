@@ -170,10 +170,10 @@ const SUPABASE_KEY='sb_publishable_XEG_SFCdurl4WKIcJTVqNg_-Dl2Hicc';
 const LEVELS={
  1:{rate:.7,max:Infinity,hint:'words',desc:'Groupes nominaux au pluriel : déterminant + nom + adjectif'},
  2:{rate:.75,max:Infinity,hint:'words',desc:'Une phrase au présent : sujet + verbe + complément (6 ou 7 mots)'},
- 3:{rate:.8,max:3,hint:'first',desc:'Présent et futur, homophones, accords dans le groupe nominal'},
- 4:{rate:.85,max:3,hint:'none',desc:'Présent, futur, imparfait, passé composé, pluriels en -x'},
- 5:{rate:.9,max:2,hint:'none',desc:'Participe passé avec être, -é / -er'},
- 6:{rate:.95,max:1,hint:'none',sent:true,desc:'Toutes les notions, dialogues'}
+ 3:{rate:.8,max:3,hint:'first',desc:'Une phrase au présent ou au futur : homophones, accords dans le groupe nominal'},
+ 4:{rate:.85,max:3,hint:'none',desc:'Deux phrases : présent, futur, imparfait, passé composé'},
+ 5:{rate:.9,max:2,hint:'none',desc:'Trois phrases : participe passé avec être, -é / -er'},
+ 6:{rate:.95,max:1,hint:'none',sent:true,desc:'Trois phrases avec dialogue : passé simple, ponctuation, toutes les notions'}
 };
 const CATS={
  pluriel:{n:'Accords (pluriel, féminin)',r:'Après « les », « des », « mes », « ses »… le nom prend souvent un -s (ou un -x). Avec « ils » ou « elles », le verbe se termine souvent par -nt.'},
