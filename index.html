@@ -135,7 +135,7 @@ tbody tr.click:hover{background:var(--blue-bg)}
 .dl{display:grid;gap:10px}
 .dl .card{padding:14px 16px}
 .dl h3{font-size:17px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.dl p{margin:6px 0 0;font-size:15px;color:var(--soft)}
+.dl p{margin:6px 0 0;font-size:15px;color:var(--soft);white-space:pre-line}
 .x{margin-left:auto;border:0;background:none;color:var(--red);cursor:pointer;min-height:36px;font-size:15px;text-decoration:underline}
 @media(max-width:860px){.login,.stu,.dgrid,.dash{grid-template-columns:minmax(0,1fr)}.login .page{min-height:0;order:2}.stu aside{order:2}}
 @media(max-width:600px){.login .page{padding-left:70px}.sheet-head h2{font-size:24px}textarea.write{font-size:20px}.corr{font-size:20px;padding-left:66px}table{font-size:14px}th,td{padding:6px 4px}.hide-s{display:none}.items .q{font-size:18px}.bars div{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.2em}}
@@ -163,7 +163,7 @@ tbody tr.click:hover{background:var(--blue-bg)}
 const SUPABASE_URL='https://uhsbqdldonnvejjabjel.supabase.co';
 const SUPABASE_KEY='sb_publishable_XEG_SFCdurl4WKIcJTVqNg_-Dl2Hicc';
 const LEVELS={
- 1:{rate:.7,max:Infinity,hint:'words',desc:'Phrases courtes, mots fréquents'},
+ 1:{rate:.7,max:Infinity,hint:'words',desc:'Groupes nominaux au pluriel : déterminant + nom + adjectif'},
  2:{rate:.75,max:Infinity,hint:'words',desc:'Accord sujet-verbe, pluriel en -s'},
  3:{rate:.8,max:3,hint:'first',desc:'Homophones, accords dans le groupe nominal'},
  4:{rate:.85,max:3,hint:'none',desc:'Imparfait, passé composé, pluriels en -x'},
@@ -263,7 +263,7 @@ function speak(text,rate,done){
   const sy=window.speechSynthesis;
   if(!sy){const m=$('#msg');if(m)m.textContent='La lecture à voix haute n’est pas disponible sur ce navigateur.';return}
   sy.cancel();
-  const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,''));
+  const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,'').replace(/\s*\n+\s*/g,'. '));
   u.lang='fr-FR';u.rate=rate;
   const v=sy.getVoices().find(v=>/^fr(-|_)FR/i.test(v.lang))||sy.getVoices().find(v=>/^fr/i.test(v.lang));
   if(v)u.voice=v;
@@ -346,7 +346,7 @@ function work(cfg){
     <button class="play" id="play" aria-label="Écouter la dictée" ${listens>=cfg.max?'disabled':''}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
    ${hint}${sent}
    <textarea class="write seyes" id="ans" aria-label="Écris la dictée ici" spellcheck="false" autocorrect="off" autocapitalize="sentences" placeholder="Écoute, puis écris ici…"></textarea>
-   <div class="sheet-foot"><span class="note" id="msg">${cfg.sent?'Écoute d’abord la dictée en entier, puis relis phrase par phrase.':'Relis-toi bien avant de corriger.'}</span><button class="btn" id="check">Corriger</button></div></div>`;
+   <div class="sheet-foot"><span class="note" id="msg">${cfg.sent?'Écoute d’abord la dictée en entier, puis relis phrase par phrase.':d.x.includes('\n')?'Écris un groupe de mots par ligne. Pense aux accords du pluriel !':'Relis-toi bien avant de corriger.'}</span><button class="btn" id="check">Corriger</button></div></div>`;
   const dk='draft-'+sess.id+d.id;
   try{const dr=sessionStorage.getItem(dk);if(dr)$('#ans').value=dr}catch(_){}
   $('#ans').oninput=e=>{try{sessionStorage.setItem(dk,e.target.value)}catch(_){}};

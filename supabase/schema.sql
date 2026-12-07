@@ -215,8 +215,12 @@ end $$;
 -- Dictées de départ (modifiables ensuite par l'enseignant)
 insert into app.dictations(level, title, body, hints)
 select * from (values
- (1,'Le chat','Le petit chat dort sur le lit. Il est gris.',array['petit','gris']),
- (1,'À la plage','Papa va à la plage avec moi. La mer est bleue.',array['plage','bleue']),
+ (1,'Au jardin',E'des fleurs rouges\nles arbres verts\nmes petites graines\ndes feuilles mortes\nles herbes hautes',array['graines','feuilles','herbes']),
+ (1,'À l’école',E'les cahiers bleus\ndes crayons neufs\nmes amies gentilles\nles tables rondes\ndes livres lourds',array['cahiers','crayons','gentilles']),
+ (1,'Les animaux',E'les chats noirs\ndes lapins blancs\nles souris grises\ndes chiens joyeux\nles grands oiseaux',array['souris','joyeux','oiseaux']),
+ (1,'À la maison',E'des chaises rouges\nles portes ouvertes\nmes jouets cassés\nles lits chauds\ndes lampes jaunes',array['chaises','ouvertes','cassés']),
+ (1,'Dans la cuisine',E'des pommes sucrées\nles gâteaux chauds\ndes oranges juteuses\nles bols vides\ndes tartes fines',array['sucrées','gâteaux','juteuses']),
+ (1,'En hiver',E'les nuits froides\ndes gants épais\nles longues soirées\ndes bonnets noirs\nles routes glissantes',array['épais','soirées','glissantes']),
  (2,'La récréation','Les enfants jouent dans la cour. Ils rient avec leurs amis et courent vite.',array['enfants','jouent','courent']),
  (2,'Le marché','Mes parents achètent des pommes et des carottes. Les fruits sont frais.',array['achètent','carottes','frais']),
  (3,'Un matin d’hiver','Ce matin, Léa est partie à l’école. Elle a mis son manteau et ses gants, car il fait froid. Ses amis ont un ballon rouge.',array['manteau','gants','ballon']),
