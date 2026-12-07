@@ -212,42 +212,4 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- Dictées de départ (modifiables ensuite par l'enseignant)
-insert into app.dictations(level, title, body, hints)
-select * from (values
- (1,'Au jardin',E'des fleurs rouges\nles arbres verts\nmes petites graines\ndes feuilles mortes\nles herbes hautes',array['graines','feuilles','herbes']),
- (1,'À l’école',E'les cahiers bleus\ndes crayons neufs\nmes amies gentilles\nles tables rondes\ndes livres lourds',array['cahiers','crayons','gentilles']),
- (1,'Les animaux',E'les chats noirs\ndes lapins blancs\nles souris grises\ndes chiens joyeux\nles grands oiseaux',array['souris','joyeux','oiseaux']),
- (1,'À la maison',E'des chaises rouges\nles portes ouvertes\nmes jouets cassés\nles lits chauds\ndes lampes jaunes',array['chaises','ouvertes','cassés']),
- (1,'Dans la cuisine',E'des pommes sucrées\nles gâteaux chauds\ndes oranges juteuses\nles bols vides\ndes tartes fines',array['sucrées','gâteaux','juteuses']),
- (1,'En hiver',E'les nuits froides\ndes gants épais\nles longues soirées\ndes bonnets noirs\nles routes glissantes',array['épais','soirées','glissantes']),
- (2,'La récréation 1','Les enfants jouent dans la cour.',array['enfants','jouent'],
- (2,'La récréation 2','Léo lance le gros ballon rouge.',array['lance','ballon'],
- (2,'La récréation 3','Les filles sautent à la corde.',array['sautent'],
- (2,'La récréation 4','La maîtresse surveille toute la cour.',array['maîtresse','surveille'],
- (2,'Au marché 1','Ma mère achète des pommes rouges.',array['achète','pommes'],
- (2,'Au marché 2','Le marchand vend des légumes frais.',array['légumes','frais'],
- (2,'Au marché 3','Les clients remplissent leurs grands paniers.',array['remplissent','paniers'],
- (2,'Au marché 4','Mon frère porte le sac lourd.',array['frère','lourd'],
- (2,'À la ferme 1','Le fermier nourrit les poules blanches.',array['nourrit','blanches'],
- (2,'À la ferme 2','Les vaches mangent l’herbe du pré.',array['mangent','herbe'],
- (2,'À la ferme 3','Le chien garde les moutons gris.',array['moutons','gris'],
- (2,'À la ferme 4','Les canards nagent dans la mare.',array['canards','nagent'],
- (2,'À la maison 1','Papa prépare un gâteau au chocolat.',array['prépare','gâteau'],
- (2,'À la maison 2','Les enfants rangent les jouets du salon.',array['rangent','jouets'],
- (2,'À la maison 3','Ma sœur lit une belle histoire.',array['sœur','histoire'],
- (2,'À la maison 4','Le chat boit son lait tiède.',array['boit','tiède'],
- (2,'En classe 1','Les élèves écoutent une histoire drôle.',array['écoutent','drôle'],
- (2,'En classe 2','Tom écrit la date au tableau.',array['écrit','tableau'],
- (2,'En classe 3','Nous lisons un grand livre d’images.',array['lisons','images'],
- (2,'En classe 4','Vous rangez vos cahiers dans le cartable.',array['rangez','cahiers'],
- (2,'En hiver 1','La neige couvre les toits rouges.',array['couvre','toits'],
- (2,'En hiver 2','Les enfants construisent un bonhomme blanc.',array['construisent','bonhomme'],
- (2,'En hiver 3','Paul met ses gants de laine.',array['gants','laine'],
- (2,'En hiver 4','Les petits oiseaux cherchent des graines.',array['oiseaux','cherchent'],
- (3,'Un matin d’hiver','Ce matin, Léa est partie à l’école. Elle a mis son manteau et ses gants, car il fait froid. Ses amis ont un ballon rouge.',array['manteau','gants','ballon']),
- (4,'La forêt','Autrefois, les loups vivaient dans la forêt. Un jour, un chasseur a aperçu deux renards près des chevaux. Les animaux se cachaient sous les feuilles.',array[]::text[]),
- (5,'Le voyage','Les élèves sont arrivés au musée à neuf heures. Ils sont entrés en silence et ont regardé les tableaux. La maîtresse est restée près de la porte pour compter les enfants.',array[]::text[]),
- (6,'La surprise','« Où es-tu caché ? » demanda Hugo. Sa sœur ne répondit pas. Elle avait préparé un gâteau au chocolat et voulait le garder secret. Quand il entra dans la cuisine, toutes les bougies étaient allumées. « Joyeux anniversaire ! » crièrent ses amis.',array[]::text[])
-) v(level, title, body, hints)
-where not exists (select 1 from app.dictations);
+-- Dictées de départ : voir supabase/dictees.sql (300 dictées, 50 par niveau)

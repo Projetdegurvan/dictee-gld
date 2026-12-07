@@ -48,7 +48,12 @@ input[type=text],input[type=password],select,textarea.plain{width:100%;min-heigh
 .lvl{display:flex;align-items:center;gap:14px;margin-bottom:12px}
 .lvl b{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;flex:none}
 .lvl span{font-size:15px;color:var(--soft)}
-.list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.list{list-style:none;margin:16px 0 0;padding:0 4px 0 0;display:grid;gap:8px;max-height:min(62vh,620px);overflow-y:auto}
+.list .dom{font-size:13px;font-weight:700;color:var(--soft);margin-top:8px}
+details.lv{border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:4px 14px}
+details.lv summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700}
+details.lv[open]{padding-bottom:14px}
+details.lv .card{margin-top:10px}
 .list button{width:100%;text-align:left;min-height:52px;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .list button[aria-current=true]{border-color:var(--blue);background:var(--blue-bg)}
 .pill{font-size:14px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--blue-bg);color:var(--blue);white-space:nowrap}
@@ -327,7 +332,7 @@ function student(){
   app.innerHTML=`<div class="stu">
    <aside class="card"><div class="lvl"><b>${lv}</b><div><h2>Niveau ${lv}</h2><span>${esc(cfg.desc)}</span></div></div>
     <p class="note">Ton niveau est choisi par ton enseignant.${m!==null?` Ta moyenne sur tes dernières dictées : <b>${m} %</b>.`:''}</p>
-    <ul class="list">${mine.map(d=>{const r=last(d.id);return `<li><button data-d="${esc(d.id)}" aria-current="${cur&&d.id===cur.id}"><span>${esc(d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
+    <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" aria-current="${cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
    </aside>
    <section id="work"></section></div>`;
   app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{window.speechSynthesis?.cancel();cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
@@ -548,7 +553,7 @@ function pupil(S,id){
 }
 
 function dicts(S){
-  $('#tp').innerHTML=`<div class="dgrid"><div class="dl">${[1,2,3,4,5,6].map(l=>{const ds=S.dict.filter(d=>d.lv===l);return `<h3>Niveau ${l} <span class="pill">${ds.length} dictée${ds.length>1?'s':''}</span><span class="note" style="font-weight:400">${esc(LEVELS[l].desc)}</span></h3>${ds.map(d=>`<div class="card"><h3>${esc(d.t)}<span class="note" style="font-weight:400">${d.x.split(/\s+/).length} mots</span><button class="x" data-del="${esc(d.id)}">Supprimer</button></h3><p>${esc(d.x)}</p></div>`).join('')}`}).join('')}</div>
+  $('#tp').innerHTML=`<div class="dgrid"><div class="dl">${[1,2,3,4,5,6].map(l=>{const ds=S.dict.filter(d=>d.lv===l);return `<details class="lv"><summary>Niveau ${l} <span class="pill">${ds.length} dictée${ds.length>1?'s':''}</span><span class="note" style="font-weight:400">${esc(LEVELS[l].desc)}</span></summary>${ds.map(d=>`<div class="card"><h3>${esc(d.t)}<span class="note" style="font-weight:400">${d.x.split(/\s+/).length} mots</span><button class="x" data-del="${esc(d.id)}">Supprimer</button></h3><p>${esc(d.x)}</p></div>`).join('')}</details>`}).join('')}</div>
    <form class="card" id="nf"><h2>Ajouter une dictée</h2>
     <label for="nt">Titre</label><input type="text" id="nt" placeholder="Le jardin" maxlength="120">
     <label for="nl">Niveau</label><select id="nl">${[1,2,3,4,5,6].map(n=>`<option>${n}</option>`).join('')}</select>
