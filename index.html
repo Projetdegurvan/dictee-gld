@@ -270,7 +270,7 @@ function speak(text,rate,done){
   sy.cancel();
   const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,'').replace(/\s*\n+\s*/g,'. '));
   u.lang='fr-FR';u.rate=rate;
-  const v=sy.getVoices().find(v=>/^fr(-|_)FR/i.test(v.lang))||sy.getVoices().find(v=>/^fr/i.test(v.lang));
+  const vs=sy.getVoices(),fr=vs.filter(v=>/^fr(-|_)FR/i.test(v.lang)),v=fr.find(v=>/natural/i.test(v.name)&&/denise|vivienne|eloise/i.test(v.name))||fr.find(v=>/natural|online/i.test(v.name))||fr.find(v=>/google/i.test(v.name))||fr[0]||vs.find(v=>/^fr/i.test(v.lang));
   if(v)u.voice=v;
   u.onend=u.onerror=()=>{speaking=false;done&&done()};
   speaking=true;sy.speak(u);
