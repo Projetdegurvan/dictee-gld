@@ -345,7 +345,7 @@ function student(){
   const m=avg(res.slice(-5).map(r=>r.score));
   app.innerHTML=`<div class="stu">
    <aside class="card"><div class="lvl"><b>${lv}</b><div><h2>Niveau ${lv}</h2><span>${esc(cfg.desc)}</span></div></div>
-    ${lv<6?`<p class="note" style="margin:0 0 6px"><b>${'★'.repeat(Math.min(ME.perfect||0,5))}${'☆'.repeat(5-Math.min(ME.perfect||0,5))}</b> ${ME.perfect||0} / 5 dictées sans faute pour passer au niveau ${lv+1}.</p>`:''}<p class="note">${m!==null?`Ta moyenne sur tes dernières dictées : <b>${m} %</b>.`:''}</p>
+    ${lv<6?`<p class="note" style="margin:0 0 6px"><b>${'★'.repeat(Math.min(ME.perfect||0,5))}${'☆'.repeat(5-Math.min(ME.perfect||0,5))}</b> ${ME.perfect||0} / 5 dictées sans faute du premier coup pour passer au niveau ${lv+1}.</p>`:''}<p class="note">${m!==null?`Ta moyenne sur tes dernières dictées : <b>${m} %</b>.`:''}</p>
     <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" ${r?'data-done="1" disabled title="Dictée déjà faite"':''} aria-current="${!choosing&&cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
    </aside>
    <section id="work"></section></div>`;
@@ -413,7 +413,7 @@ function work(cfg){
     correct(r,rid);
     if(r.err===0){try{const old=ME.level;ME=await rpc('student_home',{tok:T()});
       if(ME.level>old)$('#work').insertAdjacentHTML('afterbegin',`<div class="card" role="status" style="margin-bottom:14px;border:3px solid var(--blue);text-align:center"><h2 style="font-size:28px;color:var(--blue)">🎉 Bravo ! Tu passes au niveau ${ME.level} !</h2><p>Tu as réussi 5 dictées sans aucune faute. Clique sur « Dictée suivante » pour commencer le niveau ${ME.level}.</p></div>`);
-      else{const n=ME.perfect||0;$('#work').insertAdjacentHTML('afterbegin',`<div class="card" role="status" style="margin-bottom:14px;text-align:center"><b>${'★'.repeat(Math.min(n,5))}${'☆'.repeat(5-Math.min(n,5))}</b> ${n} / 5 dictées sans faute pour passer au niveau suivant.</div>`)}
+      else{const n=ME.perfect||0;$('#work').insertAdjacentHTML('afterbegin',`<div class="card" role="status" style="margin-bottom:14px;text-align:center"><b>${'★'.repeat(Math.min(n,5))}${'☆'.repeat(5-Math.min(n,5))}</b> ${n} / 5 dictées sans faute du premier coup pour passer au niveau suivant.</div>`)}
     }catch(_){}}};
 }
 
@@ -636,7 +636,7 @@ function pupil(S,id){
   const sc=acc.second?`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span><b>🔁 Seconde chance en cours :</b> ${acc.second.done} / ${acc.second.n} dictée${acc.second.n>1?'s':''} refaite${acc.second.done>1?'s':''}.</span><button class="btn ghost" id="sc-off">Arrêter la seconde chance</button></div>`
     :`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span class="note">${toRedo?`<b>${toRedo} dictée${toRedo>1?'s':''}</b> avec des erreurs au niveau ${S.lv[id]}. L’élève les refera dans l’ordre où il les a faites.`:`Aucune dictée ratée à refaire au niveau ${S.lv[id]}.`}</span><button class="btn" id="sc-on" ${toRedo?'':'disabled'}>🔁 Seconde chance</button></div>`;
   $('#tp').innerHTML=`<button class="btn ghost back" id="bk">← Retour au tableau de bord</button>
-  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}
+  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute du premier coup vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}
   <div class="kpis">
    <div class="card"><strong>${s.m??'–'} %</strong><span>moyenne sur ${s.r.length} dictée${s.r.length>1?'s':''}</span></div>
    <div class="card"><strong class="${s.delta===null?'':s.delta>=0?'up':'down'}">${s.delta===null?'–':(s.delta>=0?'+':'')+s.delta}</strong><span>points de progrès (dernières dictées par rapport aux premières)</span></div>

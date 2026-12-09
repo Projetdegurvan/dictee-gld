@@ -89,3 +89,14 @@ begin
                  'date', created_at, 'score', score, 'err', err, 'cats', cats, 'miss', miss, 'ex', ex) order by created_at)
                  from app.results), '[]'));
 end $$;
+
+-- Seules les dictées réussies du premier coup comptent pour le passage de niveau (pas celles de la seconde chance)
+create or replace function app.perfect_count(me text) returns int
+language sql stable security definer set search_path = app, pg_temp as $$
+  select count(distinct r.dictation_id)::int
+    from app.results r join app.dictations d on d.id = r.dictation_id join app.accounts a on a.id = r.account_id
+   where r.account_id = me and r.err = 0 and d.level = a.level and r.created_at >= a.level_since
+     and not exists (select 1 from app.results r0
+                      where r0.account_id = me and r0.dictation_id = r.dictation_id and r0.created_at < r.created_at)
+$$;
+revoke all on function app.perfect_count(text) from public, anon, authenticated;
