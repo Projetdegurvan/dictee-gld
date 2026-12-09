@@ -14,7 +14,7 @@
    TYPE Playwrite FR Moderne (school cursive) for titles only + Andika (made for young readers)
    LAYOUT pupil: level panel left, notebook right, exercise under it; teacher: figures, curve + error bars, then the class table */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1424);--paper:light-dark(#ffffff,#151b30);--ink:light-dark(#172036,#e8ecf8);--soft:light-dark(#5a6482,#a6aecb);--blue:light-dark(#1d3fa0,#8fa8ff);--blue-bg:light-dark(#eaf0ff,#1d2647);--red:light-dark(#d7263d,#ff6b7d);--ok:light-dark(#1d3fa0,#8fa8ff);--rule:light-dark(#c9cdf0,#2b3358);--rule-s:light-dark(#9aa3e6,#3d4778);--line:light-dark(#dfe3f2,#283050);
---c-pluriel:light-dark(#d9480f,#ff8a4c);--c-homo:light-dark(#7b2cbf,#c39bff);--c-verbe:light-dark(#c9184a,#ff6b8b);--c-accent:light-dark(#0b7a75,#4fd1c5);--c-maj:light-dark(#8a5a00,#e8b75a);--c-ponct:light-dark(#3f4a6e,#a9b4dc);--c-oubli:light-dark(#5c5c5c,#b8b8b8);--c-lex:light-dark(#1d5fd0,#7fb0ff)}
+--c-pluriel:light-dark(#d9480f,#ff8a4c);--c-homo:light-dark(#7b2cbf,#c39bff);--c-verbe:light-dark(#c9184a,#ff6b8b);--c-accent:light-dark(#0b7a75,#4fd1c5);--c-maj:light-dark(#8a5a00,#e8b75a);--c-ponct:light-dark(#3f4a6e,#a9b4dc);--c-oubli:light-dark(#5c5c5c,#b8b8b8);--c-lex:light-dark(#1d5fd0,#7fb0ff);--c-sujet:light-dark(#2b7a0b,#8fd16a);--c-virg:light-dark(#6b5b95,#c2b5e8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -176,22 +176,26 @@ const LEVELS={
  6:{rate:.95,max:1,hint:'none',sent:true,desc:'Trois phrases avec dialogue : passé simple, ponctuation, toutes les notions'}
 };
 const CATS={
- pluriel:{n:'Accords (pluriel, féminin)',r:'Après « les », « des », « mes », « ses »… le nom prend souvent un -s (ou un -x). Avec « ils » ou « elles », le verbe se termine souvent par -nt.'},
+ pluriel:{n:'Accords dans le groupe nominal',r:'Cherche le nom, puis regarde son déterminant : après « les », « des », « mes », « ces »… le nom et l’adjectif prennent un -s (ou un -x). Au féminin, l’adjectif prend un -e.'},
+ sujet:{n:'Accord sujet-verbe',r:'Cherche le sujet : demande « qui est-ce qui … ? ». Avec « ils », « elles » ou un sujet au pluriel, le verbe se termine par -nt. Avec « tu », il se termine par -s.'},
  homo:{n:'Homophones',r:'Remplace pour vérifier : « a » → « avait », « est » → « était », « ont » → « avaient », « sont » → « étaient ». Si ça marche, c’est le verbe !'},
  verbe:{n:'Terminaisons des verbes',r:'Remplace par « vendre » ou « vendu » : si tu entends « vendre », écris -er ; si tu entends « vendu », écris -é.'},
  accent:{n:'Accents',r:'Écoute bien le son : « é » se prononce fermé, « è » et « ê » ouvert. Regarde le mot dans ton répertoire.'},
- maj:{n:'Majuscules',r:'Une majuscule au début de chaque phrase, et aux noms propres : prénoms, villes, pays.'},
- ponct:{n:'Ponctuation',r:'Une phrase se termine par un point. Une question finit par « ? ». Une exclamation finit par « ! ».'},
+ maj:{n:'Majuscules',r:'Une phrase commence par une majuscule et se termine par un point. Les noms propres (prénoms, villes, pays) prennent aussi une majuscule.'},
+ ponct:{n:'Points',r:'Une phrase se termine par un point. Une question finit par « ? ». Une exclamation finit par « ! ». Après le point, on met une majuscule.'},
+ virg:{n:'Virgules et guillemets',r:'Écoute les pauses de la voix : une petite pause, c’est souvent une virgule. Les paroles d’un personnage sont entre « guillemets ».'},
  oubli:{n:'Mots oubliés ou en trop',r:'Relis ta dictée mot par mot, en suivant avec ton doigt, et compte les mots de chaque phrase.'},
- lex:{n:'Orthographe des mots',r:'Ces mots s’apprennent par cœur : regarde le mot, cache-le, écris-le, puis vérifie.'}
+ lex:{n:'Orthographe des mots',r:'Ces mots s’apprennent par cœur : regarde le mot, puis écris-le 5 fois sans erreur.'}
 };
 const BANK={
- pluriel:[['Les chats ___ dans le jardin.',['jouent','joue']],['Mes amis sont très ___.',['gentils','gentil']],['Des ___ volent dans le ciel.',['oiseaux','oiseau']],['Elles ___ des gâteaux.',['mangent','mange']],['Les ___ rouges sont belles.',['fleurs','fleur']],['Ma sœur est ___.',['grande','grand']]],
+ pluriel:[['Les ___ rouges sont belles.',['fleurs','fleur']],['Mes amis sont très ___.',['gentils','gentil']],['Des ___ volent dans le ciel.',['oiseaux','oiseau']],['J’ai vu des chevaux ___.',['blancs','blanc']],['Ma sœur est ___.',['grande','grand']],['Les ___ hiboux dorment.',['petits','petit']],['Ces maisons sont ___.',['anciennes','ancien','anciens']]],
+ sujet:[['Les chats ___ dans le jardin.',['jouent','joue']],['Elles ___ des gâteaux.',['mangent','mange']],['Tu ___ très bien.',['chantes','chante']],['Le soir, les enfants ___ des histoires.',['lisaient','lisait']],['Mon frère et ma sœur ___ au parc.',['vont','va']],['Ils ___ demain.',['partiront','partira']]],
  homo:[['Il ___ un vélo neuf.',['a','à']],['Le chien ___ le chat dorment.',['et','est']],['Ils ___ faim.',['ont','on']],['Mes amis ___ partis.',['sont','son']],['Tu viens ___ tu restes ?',['ou','où']],['Il va ___ la piscine.',['à','a']],['Elle range ___ affaires.',['ses','ces']],['Le ciel ___ bleu.',['est','et']]],
  verbe:[['Il faut ___ la porte.',['fermer','fermé']],['J’ai ___ mon goûter.',['mangé','manger']],['Vous ___ très bien.',['chantez','chanter']],['Hier, les enfants ___ dehors.',['jouaient','jouait']],['Nous allons ___ un film.',['regarder','regardé']],['Elle est ___ tôt.',['partie','partir']]],
  accent:[['Mon ___ joue au football.',['frère','frere','frére']],['Il ___ une fois un roi.',['était','etait']],['La ___ est ouverte.',['fenêtre','fenetre','fenétre']],['L’___ est chaud.',['été','ete','eté']],['Je lis à la ___.',['bibliothèque','bibliotheque']]],
  maj:[['Choisis la phrase bien écrite.',['Paul habite à Paris.','paul habite à paris.','Paul habite à paris.']],['Mon chien s’appelle ___.',['Rex','rex']],['Nous partons en ___.',['France','france']],['Choisis la phrase bien écrite.',['Le matin, Léa lit.','le matin, léa lit.']]],
  ponct:[['Où vas-tu ___',['?','.']],['Il fait beau aujourd’hui ___',['.','?']],['Quelle belle journée ___',['!','?']],['Est-ce que tu viens ___',['?','!']]],
+virg:[['Le soir___ le druide parle aux enfants.',[',','.']],['Paul___ Léa et Tom jouent.',[',','.']],['Au marché___ nous achetons des pommes.',[',','.']],['« Viens ici ___ dit maman.',['»','«']]],
  oubli:[['Le chat dort ___ le lit.',['sur','sa','ses']],['Je mange ___ pomme.',['une','un','des']],['Les enfants jouent dans ___ cour.',['la','le','les']],['Il a mis ___ manteau.',['son','sont','sa']]],
  lex:[['Choisis la bonne écriture.',['beaucoup','beaucou','boucoup']],['Choisis la bonne écriture.',['aujourd’hui','aujourdhui','aujour d’hui']],['Choisis la bonne écriture.',['toujours','toujour','tojours']],['Choisis la bonne écriture.',['maintenant','maintenan','mintenant']],['Choisis la bonne écriture.',['parce que','parceque','parsque']]]
 };
@@ -234,16 +238,21 @@ function idFrom(raw){const n0=norm(raw);if(n0==='enseignant')return 'enseignant'
 function tok(s){return (s.replace(/[’`]/g,"'").match(/[\p{L}\p{N}'-]+|[.,;:!?«»"—]/gu)||[])}
 const isP=t=>!/[\p{L}\p{N}]/u.test(t);
 function join(ts){return ts.map((t,i)=>(i&&!/^[.,]$/.test(t)&&ts[i-1]!=='-'?' ':'')+t).join('').replace(/'/g,'’')}
-function classify(w,s){
-  if(w==null||s==null){const t=w??s;return isP(t)?'ponct':'oubli'}
-  if(isP(w)||isP(s))return 'ponct';
+const PRON=new Set(['je','j’','tu','il','elle','on','nous','vous','ils','elles']);
+const pc=t=>/^[.!?]$/.test(t)?'ponct':'virg';
+function classify(w,s,prev){
+  if(w==null||s==null){const t=w??s;return isP(t)?pc(t):'oubli'}
+  if(isP(w))return pc(w);
+  if(isP(s))return pc(s);
   if(w.toLowerCase()===s.toLowerCase())return 'maj';
   if(strip(w)===strip(s))return 'accent';
   const lw=w.toLowerCase(),ls=s.toLowerCase();
   if(HOMO.some(g=>g.includes(lw)&&g.includes(ls)))return 'homo';
-  const end=/(ées|és|ée|é|er|ez|aient|ait|ais|ai)$/;
-  if(end.test(lw)&&lw.replace(end,'')===ls.replace(end,'')&&lw.replace(end,'').length>1)return 'verbe';
-  if(['s','x','nt','e','es'].some(a=>lw===ls+a||ls===lw+a))return 'pluriel';
+  const same=(re)=>re.test(lw)&&re.test(ls)&&lw.replace(re,'')===ls.replace(re,'')&&lw.replace(re,'').length>1;
+  if(same(/(ées|és|ée|é|er|ez)$/))return 'verbe';
+  if(same(/(aient|ait|ais|ai)$/))return 'sujet';
+  if(lw===ls+'nt'||ls===lw+'nt')return 'sujet';
+  if(['s','x','e','es'].some(a=>lw===ls+a||ls===lw+a))return prev&&PRON.has(prev.toLowerCase().replace(/'/g,'’'))?'sujet':'pluriel';
   return 'lex';
 }
 function diff(ref,ans){
@@ -257,7 +266,7 @@ function diff(ref,ans){
     else if(j<m&&(i>=n||L[i][j+1]>=L[i+1][j])){ops.push({k:'extra',s:b[j]});j++}
     else{ops.push({k:'miss',w:a[i],i});i++}
   }
-  ops.forEach(o=>{if(o.k!=='ok')o.c=classify(o.w,o.s)});
+  ops.forEach(o=>{if(o.k!=='ok')o.c=classify(o.w,o.s,o.i>0?a[o.i-1]:null)});
   const err=ops.filter(o=>o.k!=='ok').length,cats={};
   ops.forEach(o=>{if(o.c)cats[o.c]=(cats[o.c]||0)+1});
   return {ops,err,cats,toks:a,score:Math.max(0,Math.round(100*(1-err/Math.max(n,1))))};
@@ -387,12 +396,16 @@ function correct(r,rid){
    <div class="corr seyes">${html}</div>
    ${found.length?`<div class="legend">${found.map(([c,n])=>`<span class="chip" ${col(c)}><i></i>${esc(CATS[c].n)} : ${n}</span>`).join('')}</div>`:''}
    <div class="sheet-foot"><span class="note">Ton résultat est enregistré.</span><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="again">Recommencer</button><button class="btn ${found.length?'ghost':''}" id="back">Dictée suivante</button></span></div></div>
-   <div id="exo"></div>`;
+   <div id="exo"></div><div id="copie"></div>`;
   $('#again').onclick=()=>{listens=0;heard=false;student()};
   $('#back').onclick=()=>{const mine=ME.dictations;const i=mine.findIndex(x=>x.id===d.id);cur=mine[(i+1)%mine.length];listens=0;heard=false;student()};
-  if(found.length)exercise(found[0][0],r,rid,found.map(f=>f[0]));
+  const pick=found.filter(([c])=>RANK[c]).sort((a,b)=>RANK[a[0]]-RANK[b[0]]||b[1]-a[1])[0];
+  if(pick)exercise(pick[0],r,rid);
+  copie(r,rid);
 }
 
+/* Ordre de priorité de l’enseignant : 1 majuscules et points, 2 accords dans le GN, 3 accord sujet-verbe, 4 homophones et le reste. L’orthographe des mots se travaille par la copie (5 fois). */
+const RANK={maj:1,ponct:1,pluriel:2,sujet:3,homo:4,verbe:5,accent:6,oubli:7,virg:8};
 function buildItems(cat,r){
   const out=[],seen=new Set();
   for(const o of r.ops){
@@ -406,7 +419,7 @@ function buildItems(cat,r){
     if(t[a]==='»')sent.shift();
     let ch;
     if(o.k==='sub')ch=[o.w,o.s];
-    else if(cat==='ponct')ch=[o.w,...['.','?','!',','].filter(x=>x!==o.w).slice(0,2)];
+    else if(cat==='ponct'||cat==='virg')ch=[o.w,...['.','?','!',','].filter(x=>x!==o.w).slice(0,2)];
     else ch=[o.w,...shuf(['le','la','les','un','une','des','et','de']).filter(x=>x!==o.w).slice(0,2)];
     out.push({q:join(sent),c:ch.map(x=>x.replace(/'/g,'’')),own:true});
   }
@@ -414,17 +427,15 @@ function buildItems(cat,r){
   return out.map(it=>({...it,a:it.c[0],c:shuf(it.c)}));
 }
 
-function exercise(cat,r,rid,others){
+function exercise(cat,r,rid){
   const items=buildItems(cat,r),ans=[];
   const box=$('#exo');
   box.innerHTML=`<div class="ex" style="--exc:var(--c-${cat})">
    <div class="ex-head"><h2>Exercice : ${esc(CATS[cat].n)}</h2><span class="note">${items.length} questions pour t’entraîner</span></div>
-   ${others.length>1?`<div class="rule" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="note">Choisis l’erreur à travailler :</span>${others.map(c=>`<button class="chip" style="color:var(--c-${c})" aria-pressed="${c===cat}" data-cat="${c}"><i></i><span>${esc(CATS[c].n)}</span></button>`).join('')}</div>`:''}
    <div class="rule"><b>Le truc :</b> ${esc(CATS[cat].r)}</div>
    <ol class="items">${items.map((it,i)=>`<li><div class="q">${i+1}. ${esc(it.q).replace('___','<u>&nbsp;?&nbsp;</u>')}${it.own?'<span class="own">(tiré de ta dictée)</span>':''}</div>
      <div class="choices" role="group" aria-label="Question ${i+1}">${it.c.map(c=>`<button data-i="${i}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div><div class="fb" id="fb${i}" aria-live="polite"></div></li>`).join('')}</ol>
    <div class="ex-foot"><span id="exs" class="note">Réponds aux ${items.length} questions.</span><button class="btn" id="exdone" disabled>Terminer l’exercice</button></div></div>`;
-  box.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>exercise(b.dataset.cat,r,rid,others));
   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.i,it=items[i];if(ans[i]!==undefined)return;
     const good=b.dataset.c===it.a;ans[i]=good;
@@ -437,9 +448,29 @@ function exercise(cat,r,rid,others){
   $('#exdone').onclick=async()=>{
     const ok=ans.filter(Boolean).length;$('#exdone').disabled=true;
     try{await rpc('save_exercise',{tok:T(),rid,cat,ok,total:items.length});
-      $('#exs').textContent=`Exercice enregistré : ${ok} / ${items.length}. ${ok===items.length?'Parfait !':'Tu peux choisir une autre erreur à travailler.'}`}
+      $('#exs').textContent=`Exercice enregistré : ${ok} / ${items.length}. ${ok===items.length?'Parfait !':'Relis bien « le truc » pour la prochaine fois.'}`}
     catch(e){$('#exs').textContent=e.message;$('#exdone').disabled=false}
   };
+}
+
+function copie(r,rid){
+  const box=$('#copie'),seen=new Set(),words=[];
+  r.ops.forEach(o=>{if(o.c==='lex'&&o.k==='sub'&&!seen.has(o.w.toLowerCase())&&words.length<10){seen.add(o.w.toLowerCase());words.push(o.w.replace(/'/g,'’'))}});
+  if(!words.length){box.innerHTML='';return}
+  const same=(a,b)=>a.trim().replace(/'/g,'’')===b;
+  box.innerHTML=`<div class="ex" style="--exc:var(--c-lex)">
+   <div class="ex-head"><h2>Copie : ${words.length>1?'les mots':'le mot'} à retenir</h2><span class="note">Écris chaque mot 5 fois</span></div>
+   <div class="rule"><b>Le truc :</b> ${esc(CATS.lex.r)}</div>
+   <ol class="items">${words.map((w,i)=>`<li><div class="q"><span class="script" style="font-size:26px">${esc(w)}</span></div>
+     <div class="choices">${[0,1,2,3,4].map(k=>`<input class="cp" data-w="${i}" aria-label="${esc(w)}, copie ${k+1}" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:20px;padding:6px 10px;border-radius:8px;border:2px solid var(--line);width:${Math.max(6,w.length+2)}ch">`).join('')}</div></li>`).join('')}</ol>
+   <div class="ex-foot"><span id="cps" class="note">Il reste ${words.length*5} mots à écrire.</span><button class="btn" id="cpdone" disabled>J’ai fini ma copie</button></div></div>`;
+  const ins=[...box.querySelectorAll('.cp')];
+  const check=()=>{let left=0;ins.forEach(x=>{const ok=same(x.value,words[+x.dataset.w]);x.style.borderColor=ok?'var(--c-sujet)':x.value?'var(--red)':'var(--line)';if(!ok)left++});
+    $('#cps').textContent=left?`Il reste ${left} mot${left>1?'s':''} à écrire sans erreur.`:'Bravo, ta copie est parfaite !';$('#cpdone').disabled=!!left};
+  ins.forEach(x=>{x.oninput=check;x.onpaste=x.ondrop=e=>e.preventDefault()});
+  $('#cpdone').onclick=async()=>{$('#cpdone').disabled=true;
+    try{await rpc('save_exercise',{tok:T(),rid,cat:'lex',ok:words.length,total:words.length});$('#cps').textContent='Copie enregistrée. Bravo !'}
+    catch(e){$('#cps').textContent=e.message;$('#cpdone').disabled=false}};
 }
 
 /* ---------- enseignant ---------- */
