@@ -213,4 +213,4 @@ do $$ declare f text; begin
 end $$;
 
 -- Passage automatique de niveau (5 dictées sans faute) : voir supabase/passage_niveau.sql puis supabase/remediation.sql, à exécuter après ce fichier.
--- Dictées de départ : voir supabase/dictees.sql (300 dictées, 50 par niveau)
+-- Dictées de départ : voir supabase/dictees.sql (68 dictées par niveau)
