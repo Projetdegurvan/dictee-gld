@@ -100,3 +100,18 @@ language sql stable security definer set search_path = app, pg_temp as $$
                       where r0.account_id = me and r0.dictation_id = r.dictation_id and r0.created_at < r.created_at)
 $$;
 revoke all on function app.perfect_count(text) from public, anon, authenticated;
+
+-- Seconde chance pour toute la classe : chaque élève qui a des dictées ratées à son niveau (et pas déjà de seconde chance en cours)
+create or replace function public.set_second_chance_all(tok uuid) returns int
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare n int;
+begin
+  perform app.who(tok, 'enseignant');
+  update app.accounts a set second_since = now()
+   where a.role = 'eleve' and a.second_since is null
+     and exists (select 1 from app.second_list(a.id, now()));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.set_second_chance_all(uuid) from public, authenticated;
+grant execute on function public.set_second_chance_all(uuid) to anon;

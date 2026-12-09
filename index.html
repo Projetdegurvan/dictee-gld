@@ -595,6 +595,18 @@ function weeks(list){
 const catBars=(cats)=>{const e=Object.entries(cats).filter(([c])=>CATS[c]).sort((a,b)=>b[1]-a[1]),mx=e[0]?e[0][1]:1;
   return e.length?`<div class="bars">${e.map(([c,n])=>`<div><span>${esc(CATS[c].n)}</span><b style="width:${n/mx*100}%;background:var(--c-${c})"></b><span>${n}</span></div>`).join('')}</div>`:'<p class="note">Aucune erreur enregistrée pour l’instant.</p>'};
 
+/* Seconde chance : élèves concernés et progression (1re tentative → dernière reprise) */
+function toRedoOf(S,id){const lastD={};TD.results.filter(r=>r.a===id&&r.d).forEach(r=>lastD[r.d]=r);
+  return Object.values(lastD).filter(r=>r.err>0&&(S.dict.find(d=>d.id===r.d)||{}).lv===S.lv[id]).length}
+function scStats(id){
+  const by={};TD.results.filter(r=>r.d&&(!id||r.a===id)).forEach(r=>{const k=r.a+'|'+r.d;(by[k]=by[k]||[]).push(r)});
+  const P=Object.values(by).filter(a=>a.length>1).map(a=>({b:a[0],f:a[a.length-1]}));
+  const sum=f=>P.reduce((t,p)=>t+f(p),0);
+  return {n:P.length,sb:avg(P.map(p=>p.b.score)),sf:avg(P.map(p=>p.f.score)),eb:sum(p=>p.b.err),ef:sum(p=>p.f.err),ok:P.filter(p=>p.f.err===0).length};
+}
+function scLine(x){if(!x.n)return '';const g=x.sf-x.sb;
+  return `<b>${x.n}</b> dictée${x.n>1?'s':''} refaite${x.n>1?'s':''} · note moyenne <b>${x.sb} % → ${x.sf} %</b> <em class="${g>=0?'up':'down'}" style="font-weight:700">${g>=0?'+':''}${g} points</em> · fautes ${x.eb} → ${x.ef} · <b>${x.ok}</b> réussie${x.ok>1?'s':''} sans faute`}
+
 function board(S){
   const all=ids.flatMap(id=>S.res[id]||[]),st={};ids.forEach(id=>st[id]=stats(S,id));
   const today=new Date();today.setHours(0,0,0,0);
@@ -612,6 +624,12 @@ function board(S){
    <div class="card"><strong>${ex.length}</strong><span>exercices de remédiation faits${exr!==null?`, ${exr} % de bonnes réponses`:''}</span></div>
    <div class="card"><strong style="color:var(--red)">${help.length}</strong><span>élèves à accompagner (moyenne sous 60 % ou en baisse)</span></div>
   </div>
+  ${(()=>{const act=TD.accounts.filter(a=>a.second),tn=act.reduce((t,a)=>t+a.second.n,0),td=act.reduce((t,a)=>t+a.second.done,0);
+     const elig=ids.filter(id=>!(TD.accounts.find(a=>a.id===id)||{}).second&&toRedoOf(S,id)>0),x=scStats(null);
+     return `<div class="card" style="margin-bottom:18px"><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><h2>🔁 Seconde chance</h2>
+       <button class="btn" id="sc-all" ${elig.length?'':'disabled'}>Seconde chance pour toute la classe${elig.length?` (${elig.length} élève${elig.length>1?'s':''})`:''}</button></div>
+       ${act.length?`<p style="margin:10px 0 6px"><b>En cours pour ${act.length} élève${act.length>1?'s':''}</b> · dictées refaites : <b>${td} / ${tn}</b></p><div style="height:12px;border-radius:99px;background:var(--blue-bg);overflow:hidden" role="img" aria-label="${tn?Math.round(100*td/tn):0} % refaites"><div style="height:100%;width:${tn?Math.round(100*td/tn):0}%;background:var(--blue)"></div></div>`:`<p class="note" style="margin:10px 0 0">Aucune seconde chance en cours.${elig.length?'':' Aucun élève n’a de dictée ratée à refaire à son niveau.'}</p>`}
+       ${x.n?`<p style="margin:12px 0 0">Depuis le début : ${scLine(x)}.</p>`:''}</div>`})()}
   <div class="dash">
    <div class="card"><h2>Progression de la classe</h2><p class="note" style="margin:4px 0 0">Note moyenne par semaine, en %</p><div class="fig" id="cc"><svg role="img"></svg></div></div>
    <div class="card"><h2>Types d’erreurs de la classe</h2>${catBars(cats)}
@@ -621,6 +639,7 @@ function board(S){
     return `<tr class="click" data-row="${id}"><td class="n">${i+1}</td><td><button class="link" data-sel="${id}">${id}</button>${(TD.accounts.find(a=>a.id===id)||{}).second?' <span title="Seconde chance en cours">🔁</span>':''}</td><td><select data-id="${id}" aria-label="Niveau de ${id}">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select></td><td class="n hide-s">${s.r.length}</td><td class="n">${s.m===null?'–':s.m+' %'}</td><td><div style="display:flex;align-items:center;gap:8px">${spark(s.sc)}${s.delta!==null?`<span class="${s.delta>=0?'up':'down'}" style="font-weight:700;font-size:14px;white-space:nowrap">${s.delta>=0?'+':''}${s.delta}</span>`:''}</div></td><td class="hide-s">${s.main?`<span class="chip" style="color:var(--c-${s.main})"><i></i>${esc(CATS[s.main].n)}</span>`:'–'}</td><td class="n hide-s">${s.ex.length?`${s.ex.length} · ${s.exr} %`:'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
   chart($('#cc'),weeks(all),{label:'Progression de la classe'});
   $('#gomdp')&&($('#gomdp').onclick=()=>{tab='mdp';render()});
+  {const b=$('#sc-all');if(b)b.onclick=async()=>{if(!confirm('Lancer une seconde chance pour tous les élèves qui ont des dictées ratées à leur niveau ?'))return;b.disabled=true;if(await act('set_second_chance_all',{})){TD=null;render()}else b.disabled=false}}
   document.querySelectorAll('select[data-id]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=async()=>{if(await act('set_level',{uid:s.dataset.id,lv:+s.value})){TD.accounts.find(a=>a.id===s.dataset.id).level=+s.value}}});
   document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=e=>{e.stopPropagation();sel=b.dataset.sel;render();scrollTo(0,0)});
   document.querySelectorAll('[data-row]').forEach(r=>r.onclick=()=>{sel=r.dataset.row;render();scrollTo(0,0)});
@@ -630,13 +649,12 @@ function pupil(S,id){
   const s=stats(S,id);
   const words={};s.r.forEach(r=>(r.miss||[]).forEach(w=>{const k=w.toLowerCase();words[k]=(words[k]||0)+1}));
   const tw=Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,12);
-  const acc=TD.accounts.find(a=>a.id===id)||{},lastD={};
-  TD.results.filter(r=>r.a===id&&r.d).forEach(r=>lastD[r.d]=r);
-  const toRedo=Object.values(lastD).filter(r=>r.err>0&&(S.dict.find(d=>d.id===r.d)||{}).lv===S.lv[id]).length;
-  const sc=acc.second?`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span><b>🔁 Seconde chance en cours :</b> ${acc.second.done} / ${acc.second.n} dictée${acc.second.n>1?'s':''} refaite${acc.second.done>1?'s':''}.</span><button class="btn ghost" id="sc-off">Arrêter la seconde chance</button></div>`
+  const acc=TD.accounts.find(a=>a.id===id)||{},toRedo=toRedoOf(S,id),scx=scStats(id);
+  const sc=acc.second?`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span><b>🔁 Seconde chance en cours</b> · dictées refaites : <b>${acc.second.done} / ${acc.second.n}</b></span><button class="btn ghost" id="sc-off">Arrêter la seconde chance</button></div>`
     :`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span class="note">${toRedo?`<b>${toRedo} dictée${toRedo>1?'s':''}</b> avec des erreurs au niveau ${S.lv[id]}. L’élève les refera dans l’ordre où il les a faites.`:`Aucune dictée ratée à refaire au niveau ${S.lv[id]}.`}</span><button class="btn" id="sc-on" ${toRedo?'':'disabled'}>🔁 Seconde chance</button></div>`;
+  const scP=scx.n?`<p class="note" style="margin:-8px 0 18px">Seconde chance, depuis le début : ${scLine(scx)}.</p>`:'';
   $('#tp').innerHTML=`<button class="btn ghost back" id="bk">← Retour au tableau de bord</button>
-  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute du premier coup vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}
+  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute du premier coup vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}${scP}
   <div class="kpis">
    <div class="card"><strong>${s.m??'–'} %</strong><span>moyenne sur ${s.r.length} dictée${s.r.length>1?'s':''}</span></div>
    <div class="card"><strong class="${s.delta===null?'':s.delta>=0?'up':'down'}">${s.delta===null?'–':(s.delta>=0?'+':'')+s.delta}</strong><span>points de progrès (dernières dictées par rapport aux premières)</span></div>
