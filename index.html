@@ -223,7 +223,7 @@ async function rpc(fn,args={}){
   if(!r.ok){
     const m=(data&&data.message)||'';
     if(/session_invalide/.test(m)){sess=null;keep();render();throw new Error('Ta session est terminée : reconnecte-toi.')}
-    throw new Error(m.includes('mot_de_passe_trop_court')?'Le mot de passe de l’enseignant doit faire au moins 8 caractères.':m.includes('deja_configure')?'Le compte enseignant est déjà configuré.':'Le serveur a refusé la demande. Réessaie.');
+    throw new Error(m.includes('mot_de_passe_trop_court')?'Le mot de passe de l’enseignant doit faire au moins 8 caractères.':m.includes('deja_configure')?'Le compte enseignant est déjà configuré.':m.includes('deja_faite')?'Tu as déjà fait cette dictée : choisis-en une autre.':'Le serveur a refusé la demande. Réessaie.');
   }
   return data;
 }
@@ -339,13 +339,14 @@ function setupForm(){
 function student(){
   const lv=ME.level,cfg=LEVELS[lv],mine=ME.dictations,res=ME.results;
   const P=pendingRem();if(P)cur=P.d;
+  if(!P&&cur&&res.some(x=>x.d===cur.id))choosing=true;
   if(!cur||!mine.find(d=>d.id===cur.id)){cur=mine[0]||null;listens=0;heard=false}
   const last=id=>res.filter(r=>r.d===id).slice(-1)[0];
   const m=avg(res.slice(-5).map(r=>r.score));
   app.innerHTML=`<div class="stu">
    <aside class="card"><div class="lvl"><b>${lv}</b><div><h2>Niveau ${lv}</h2><span>${esc(cfg.desc)}</span></div></div>
     ${lv<6?`<p class="note" style="margin:0 0 6px"><b>${'★'.repeat(Math.min(ME.perfect||0,5))}${'☆'.repeat(5-Math.min(ME.perfect||0,5))}</b> ${ME.perfect||0} / 5 dictées sans faute pour passer au niveau ${lv+1}.</p>`:''}<p class="note">${m!==null?`Ta moyenne sur tes dernières dictées : <b>${m} %</b>.`:''}</p>
-    <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" aria-current="${!choosing&&cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
+    <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" ${r?'data-done="1" disabled title="Dictée déjà faite"':''} aria-current="${!choosing&&cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
    </aside>
    <section id="work"></section></div>`;
   app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{window.speechSynthesis?.cancel();choosing=false;cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
@@ -360,12 +361,13 @@ const THEMES=[{n:'Histoire',ic:'🏰',p:['Histoire']},{n:'Géographie',ic:'🗺�
 function chooser(){
   const mine=ME.dictations,res=ME.results,done=id=>res.some(r=>r.d===id);
   const T2=THEMES.map((t,i)=>({...t,i,ds:mine.filter(d=>t.p.includes(d.t.split(' : ')[0]))})).filter(t=>t.ds.length);
+  if(mine.every(d=>done(d.id))){$('#work').innerHTML=`<div class="card" role="status" style="text-align:center;padding:40px 20px"><h2 style="font-size:28px;color:var(--blue)">🎉 Tu as fait toutes les dictées du niveau ${ME.level} !</h2><p>Préviens ton enseignant : il te donnera de nouvelles dictées.</p></div>`;return}
   $('#work').innerHTML=`<div class="sheet"><div class="sheet-head"><h2 class="script">Choisis ton thème</h2></div>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:20px">${T2.map(t=>{const left=t.ds.filter(d=>!done(d.id)).length;
-     return `<button class="btn ghost" data-th="${t.i}" style="min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:24px"><span style="font-size:44px" aria-hidden="true">${t.ic}</span>${esc(t.n)}<span class="note" style="font-size:15px">${left?`${left} dictée${left>1?'s':''} à faire`:'Tout est fait : tu peux t’améliorer'}</span></button>`}).join('')}</div></div>`;
+     return `<button class="btn ghost" data-th="${t.i}" ${left?'':'disabled'} style="min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:24px"><span style="font-size:44px" aria-hidden="true">${t.ic}</span>${esc(t.n)}<span class="note" style="font-size:15px">${left?`${left} dictée${left>1?'s':''} à faire`:'Thème terminé ✓'}</span></button>`}).join('')}</div></div>`;
   document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{
-    const t=T2.find(x=>x.i===+b.dataset.th),last=id=>{const r=res.filter(x=>x.d===id).slice(-1)[0];return r?r.score:-1};
-    cur=t.ds.find(d=>!done(d.id))||t.ds.slice().sort((a,b)=>last(a.id)-last(b.id))[0];
+    const t=T2.find(x=>x.i===+b.dataset.th);
+    cur=t.ds.find(d=>!done(d.id));if(!cur)return;
     choosing=false;listens=0;heard=false;student()});
 }
 
@@ -420,9 +422,8 @@ function correct(r,rid){
    <div class="hints">${msg} Mot barré : ta réponse, avec la bonne écriture au-dessus. Souligné en pointillés : mot oublié.</div>
    <div class="corr seyes">${html}</div>
    ${found.length?`<div class="legend">${found.map(([c,n])=>`<span class="chip" ${col(c)}><i></i>${esc(CATS[c].n)} : ${n}</span>`).join('')}</div>`:''}
-   <div class="sheet-foot"><span class="note">Ton résultat est enregistré.</span><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="again">Recommencer</button><button class="btn ${found.length?'ghost':''}" id="back">Dictée suivante</button></span></div></div>
+   <div class="sheet-foot"><span class="note">Ton résultat est enregistré.</span><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ${found.length?'ghost':''}" id="back">Dictée suivante</button></span></div></div>
    <div id="exo"></div><div id="copie"></div>`;
-  $('#again').onclick=()=>{listens=0;heard=false;student()};
   $('#back').onclick=()=>{choosing=true;listens=0;heard=false;student()};
   const N=needs(r,rid);REM={...N,rid};
   if(N.needEx)exercise(N.cat,r,rid);
@@ -442,8 +443,8 @@ function needs(r,rid){
 function markEx(rid,cat,ok,total){const it=(ME.results||[]).find(x=>x.id===rid);if(it){it.ex=(it.ex||[]).filter(e=>e.cat!==cat);it.ex.push({cat,ok,total})}}
 function lockCheck(){
   const locked=REM&&(REM.needEx||REM.needCp);
-  ['#back','#again'].forEach(k=>{const b=$(k);if(b)b.disabled=!!locked});
-  document.querySelectorAll('aside [data-d]').forEach(b=>b.disabled=!!locked);
+  {const b=$('#back');if(b)b.disabled=!!locked}
+  document.querySelectorAll('aside [data-d]').forEach(b=>b.disabled=!!locked||b.dataset.done==='1');
   const n=document.querySelector('.sheet-foot .note');
   if(n&&REM&&(REM.cat||REM.words.length))n.innerHTML=locked?`<b>Pour continuer, réussis ${REM.needEx?'ton exercice':''}${REM.needEx&&REM.needCp?' et ':''}${REM.needCp?'ta copie':''} en bas de la page.</b>`:'<b>Bravo, tu peux passer à la dictée suivante !</b>';
 }

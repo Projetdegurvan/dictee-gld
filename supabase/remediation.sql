@@ -8,6 +8,8 @@ declare me text := app.who(tok, 'eleve'); t text; rid uuid;
 begin
   select title into t from app.dictations where id = did;
   if t is null then raise exception 'dictee_inconnue'; end if;
+  -- Une dictée ne se fait qu'une seule fois
+  if exists (select 1 from app.results where account_id = me and dictation_id = did) then raise exception 'deja_faite'; end if;
   insert into app.results(account_id, dictation_id, dictation_title, score, err, cats, miss, ans)
     values (me, did, t, greatest(0, least(100, score)), greatest(0, err), coalesce(cats, '{}'), coalesce(miss[1:60], '{}'), left(ans, 3000))
     returning id into rid;
