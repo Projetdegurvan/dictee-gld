@@ -345,12 +345,28 @@ function student(){
   app.innerHTML=`<div class="stu">
    <aside class="card"><div class="lvl"><b>${lv}</b><div><h2>Niveau ${lv}</h2><span>${esc(cfg.desc)}</span></div></div>
     ${lv<6?`<p class="note" style="margin:0 0 6px"><b>${'★'.repeat(Math.min(ME.perfect||0,5))}${'☆'.repeat(5-Math.min(ME.perfect||0,5))}</b> ${ME.perfect||0} / 5 dictées sans faute pour passer au niveau ${lv+1}.</p>`:''}<p class="note">${m!==null?`Ta moyenne sur tes dernières dictées : <b>${m} %</b>.`:''}</p>
-    <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" aria-current="${cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
+    <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" aria-current="${!choosing&&cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
    </aside>
    <section id="work"></section></div>`;
-  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{window.speechSynthesis?.cancel();cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
+  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{window.speechSynthesis?.cancel();choosing=false;cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
   if(P){correct(P.r,P.rid);$('#work').insertAdjacentHTML('afterbegin','<div class="card" role="status" style="margin-bottom:14px"><b>Tu n’as pas fini ta dernière correction.</b> Termine ton exercice pour passer à la dictée suivante.</div>')}
+  else if(choosing&&mine.length)chooser();
   else if(cur)work(cfg);
+}
+
+/* Choix du thème avant chaque dictée */
+let choosing=true;
+const THEMES=[{n:'Histoire',ic:'🏰',p:['Histoire']},{n:'Géographie',ic:'🗺️',p:['Géographie']},{n:'Sciences',ic:'🔬',p:['Sciences']},{n:'Arts',ic:'🎨',p:['Peintres','Arts','Compositeurs','Musique','Littérature']}];
+function chooser(){
+  const mine=ME.dictations,res=ME.results,done=id=>res.some(r=>r.d===id);
+  const T2=THEMES.map((t,i)=>({...t,i,ds:mine.filter(d=>t.p.includes(d.t.split(' : ')[0]))})).filter(t=>t.ds.length);
+  $('#work').innerHTML=`<div class="sheet"><div class="sheet-head"><h2 class="script">Choisis ton thème</h2></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:20px">${T2.map(t=>{const left=t.ds.filter(d=>!done(d.id)).length;
+     return `<button class="btn ghost" data-th="${t.i}" style="min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:24px"><span style="font-size:44px" aria-hidden="true">${t.ic}</span>${esc(t.n)}<span class="note" style="font-size:15px">${left?`${left} dictée${left>1?'s':''} à faire`:'Tout est fait : tu peux t’améliorer'}</span></button>`}).join('')}</div></div>`;
+  document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{
+    const t=T2.find(x=>x.i===+b.dataset.th),last=id=>{const r=res.filter(x=>x.d===id).slice(-1)[0];return r?r.score:-1};
+    cur=t.ds.find(d=>!done(d.id))||t.ds.slice().sort((a,b)=>last(a.id)-last(b.id))[0];
+    choosing=false;listens=0;heard=false;student()});
 }
 
 function work(cfg){
@@ -407,7 +423,7 @@ function correct(r,rid){
    <div class="sheet-foot"><span class="note">Ton résultat est enregistré.</span><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="again">Recommencer</button><button class="btn ${found.length?'ghost':''}" id="back">Dictée suivante</button></span></div></div>
    <div id="exo"></div><div id="copie"></div>`;
   $('#again').onclick=()=>{listens=0;heard=false;student()};
-  $('#back').onclick=()=>{const mine=ME.dictations;const i=mine.findIndex(x=>x.id===d.id);cur=mine[(i+1)%mine.length];listens=0;heard=false;student()};
+  $('#back').onclick=()=>{choosing=true;listens=0;heard=false;student()};
   const N=needs(r,rid);REM={...N,rid};
   if(N.needEx)exercise(N.cat,r,rid);
   if(N.needCp)copie(N.words,rid);
@@ -663,7 +679,7 @@ function passwords(S){
     try{await rpc('set_passwords',{tok:T(),pwds:{enseignant:v}});$('#tpw').value='';$('#terr').textContent='Mot de passe changé.'}catch(e){$('#terr').textContent=e.message}};
 }
 
-$('#logout').onclick=async()=>{window.speechSynthesis?.cancel();const t=T();sess=null;keep();ME=null;TD=null;cur=null;sel=null;render();try{await rpc('logout',{tok:t})}catch(e){}};
+$('#logout').onclick=async()=>{window.speechSynthesis?.cancel();const t=T();sess=null;keep();ME=null;choosing=true;TD=null;cur=null;sel=null;render();try{await rpc('logout',{tok:t})}catch(e){}};
 window.speechSynthesis?.getVoices();
 render();
 }
