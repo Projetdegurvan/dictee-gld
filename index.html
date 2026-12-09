@@ -338,6 +338,7 @@ function setupForm(){
 /* ---------- élève ---------- */
 function student(){
   const lv=ME.level,cfg=LEVELS[lv],mine=ME.dictations,res=ME.results;
+  const P=pendingRem();if(P)cur=P.d;
   if(!cur||!mine.find(d=>d.id===cur.id)){cur=mine[0]||null;listens=0;heard=false}
   const last=id=>res.filter(r=>r.d===id).slice(-1)[0];
   const m=avg(res.slice(-5).map(r=>r.score));
@@ -348,7 +349,8 @@ function student(){
    </aside>
    <section id="work"></section></div>`;
   app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{window.speechSynthesis?.cancel();cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
-  if(cur)work(cfg);
+  if(P){correct(P.r,P.rid);$('#work').insertAdjacentHTML('afterbegin','<div class="card" role="status" style="margin-bottom:14px"><b>Tu n’as pas fini ta dernière correction.</b> Termine ton exercice pour passer à la dictée suivante.</div>')}
+  else if(cur)work(cfg);
 }
 
 function work(cfg){
@@ -375,9 +377,9 @@ function work(cfg){
     const btn=$('#check');btn.disabled=true;$('#msg').textContent='Correction en cours…';
     const r=diff(d.x,a,ME.level===1);const miss=r.ops.filter(o=>o.k==='sub'||o.k==='miss').map(o=>o.w).filter(w=>!isP(w));
     let rid=null;
-    try{rid=await rpc('submit_result',{tok:T(),did:d.id,score:r.score,err:r.err,cats:r.cats,miss})}
+    try{rid=await rpc('submit_result',{tok:T(),did:d.id,score:r.score,err:r.err,cats:r.cats,miss,ans:a})}
     catch(e){btn.disabled=false;$('#msg').textContent=e.message+' Ta dictée n’est pas perdue.';return}
-    ME.results.push({id:rid,d:d.id,score:r.score});
+    ME.results.push({id:rid,d:d.id,score:r.score,err:r.err,ex:[],ans:a});
     try{sessionStorage.removeItem(dk)}catch(_){}
     correct(r,rid);
     if(r.err===0){try{const old=ME.level;ME=await rpc('student_home',{tok:T()});
@@ -406,9 +408,34 @@ function correct(r,rid){
    <div id="exo"></div><div id="copie"></div>`;
   $('#again').onclick=()=>{listens=0;heard=false;student()};
   $('#back').onclick=()=>{const mine=ME.dictations;const i=mine.findIndex(x=>x.id===d.id);cur=mine[(i+1)%mine.length];listens=0;heard=false;student()};
-  const pick=found.filter(([c])=>RANK[c]).sort((a,b)=>RANK[a[0]]-RANK[b[0]]||b[1]-a[1])[0];
-  if(pick)exercise(pick[0],r,rid);
-  copie(r,rid);
+  const N=needs(r,rid);REM={...N,rid};
+  if(N.needEx)exercise(N.cat,r,rid);
+  if(N.needCp)copie(N.words,rid);
+  lockCheck();
+}
+
+/* Remédiation obligatoire : l'élève doit réussir tout l'exercice (et faire sa copie) avant de continuer. */
+let REM=null;
+const lexWords=r=>{const seen=new Set(),w=[];r.ops.forEach(o=>{if(o.c==='lex'&&o.k==='sub'&&!seen.has(o.w.toLowerCase())&&w.length<10){seen.add(o.w.toLowerCase());w.push(o.w.replace(/'/g,'’'))}});return w};
+function needs(r,rid){
+  const pick=Object.entries(r.cats).filter(([c])=>RANK[c]).sort((a,b)=>RANK[a[0]]-RANK[b[0]]||b[1]-a[1])[0];
+  const item=(ME.results||[]).find(x=>x.id===rid)||{},ex=item.ex||[],has=c=>ex.find(e=>e.cat===c);
+  const cat=pick?pick[0]:null,words=lexWords(r),e=cat&&has(cat);
+  return {cat,words,needEx:!!cat&&!(e&&e.ok===e.total),needCp:words.length>0&&!has('lex')};
+}
+function markEx(rid,cat,ok,total){const it=(ME.results||[]).find(x=>x.id===rid);if(it){it.ex=(it.ex||[]).filter(e=>e.cat!==cat);it.ex.push({cat,ok,total})}}
+function lockCheck(){
+  const locked=REM&&(REM.needEx||REM.needCp);
+  ['#back','#again'].forEach(k=>{const b=$(k);if(b)b.disabled=!!locked});
+  document.querySelectorAll('aside [data-d]').forEach(b=>b.disabled=!!locked);
+  const n=document.querySelector('.sheet-foot .note');
+  if(n&&REM&&(REM.cat||REM.words.length))n.innerHTML=locked?`<b>Pour continuer, réussis ${REM.needEx?'ton exercice':''}${REM.needEx&&REM.needCp?' et ':''}${REM.needCp?'ta copie':''} en bas de la page.</b>`:'<b>Bravo, tu peux passer à la dictée suivante !</b>';
+}
+function pendingRem(){
+  const L=(ME.results||[]).slice(-1)[0];if(!L||!L.err||!L.ans)return null;
+  const d=ME.dictations.find(x=>x.id===L.d);if(!d)return null;
+  const r=diff(d.x,L.ans,ME.level===1),N=needs(r,L.id);
+  return N.needEx||N.needCp?{d,r,rid:L.id}:null;
 }
 
 /* Ordre de priorité de l’enseignant : 1 majuscules et points, 2 accords dans le GN, 3 accord sujet-verbe, 4 homophones et le reste. L’orthographe des mots se travaille par la copie (5 fois). */
@@ -454,15 +481,17 @@ function exercise(cat,r,rid){
   });
   $('#exdone').onclick=async()=>{
     const ok=ans.filter(Boolean).length;$('#exdone').disabled=true;
-    try{await rpc('save_exercise',{tok:T(),rid,cat,ok,total:items.length});
-      $('#exs').textContent=`Exercice enregistré : ${ok} / ${items.length}. ${ok===items.length?'Parfait !':'Relis bien « le truc » pour la prochaine fois.'}`}
+    try{await rpc('save_exercise',{tok:T(),rid,cat,ok,total:items.length});markEx(rid,cat,ok,items.length);
+      if(ok===items.length){$('#exs').textContent=`Parfait : ${ok} / ${items.length} !`;if(REM&&REM.rid===rid){REM.needEx=false;lockCheck()}}
+      else{$('#exs').innerHTML=`<b>${ok} / ${items.length}.</b> Il faut tout réussir pour continuer. Relis bien « le truc », puis recommence l’exercice depuis le début.`;
+        const b=$('#exdone');b.textContent='Recommencer l’exercice';b.disabled=false;
+        b.onclick=()=>{exercise(cat,r,rid);$('#exo').scrollIntoView({behavior:'smooth',block:'start'})}}}
     catch(e){$('#exs').textContent=e.message;$('#exdone').disabled=false}
   };
 }
 
-function copie(r,rid){
-  const box=$('#copie'),seen=new Set(),words=[];
-  r.ops.forEach(o=>{if(o.c==='lex'&&o.k==='sub'&&!seen.has(o.w.toLowerCase())&&words.length<10){seen.add(o.w.toLowerCase());words.push(o.w.replace(/'/g,'’'))}});
+function copie(words,rid){
+  const box=$('#copie');
   if(!words.length){box.innerHTML='';return}
   const same=(a,b)=>a.trim().replace(/'/g,'’')===b;
   box.innerHTML=`<div class="ex" style="--exc:var(--c-lex)">
@@ -476,7 +505,7 @@ function copie(r,rid){
     $('#cps').textContent=left?`Il reste ${left} mot${left>1?'s':''} à écrire sans erreur.`:'Bravo, ta copie est parfaite !';$('#cpdone').disabled=!!left};
   ins.forEach(x=>{x.oninput=check;x.onpaste=x.ondrop=e=>e.preventDefault()});
   $('#cpdone').onclick=async()=>{$('#cpdone').disabled=true;
-    try{await rpc('save_exercise',{tok:T(),rid,cat:'lex',ok:words.length,total:words.length});$('#cps').textContent='Copie enregistrée. Bravo !'}
+    try{await rpc('save_exercise',{tok:T(),rid,cat:'lex',ok:words.length,total:words.length});markEx(rid,'lex',words.length,words.length);$('#cps').textContent='Copie enregistrée. Bravo !';if(REM&&REM.rid===rid){REM.needCp=false;lockCheck()}}
     catch(e){$('#cps').textContent=e.message;$('#cpdone').disabled=false}};
 }
 
