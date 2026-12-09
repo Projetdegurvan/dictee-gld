@@ -356,7 +356,7 @@ function student(){
 
 /* Choix du thème avant chaque dictée */
 let choosing=true;
-const THEMES=[{n:'Histoire',ic:'🏰',p:['Histoire']},{n:'Géographie',ic:'🗺️',p:['Géographie']},{n:'Sciences',ic:'🔬',p:['Sciences']},{n:'Arts',ic:'🎨',p:['Peintres','Arts','Compositeurs','Musique','Littérature']}];
+const THEMES=[{n:'Histoire',ic:'🏰',p:['Histoire']},{n:'Géographie',ic:'🗺️',p:['Géographie']},{n:'Sciences',ic:'🔬',p:['Sciences']},{n:'Arts',ic:'🎨',p:['Peintres','Arts','Compositeurs','Musique','Littérature']},{n:'Sport et citoyenneté',ic:'🏅',p:['Sport','EMC']}];
 function chooser(){
   const mine=ME.dictations,res=ME.results,done=id=>res.some(r=>r.d===id);
   const T2=THEMES.map((t,i)=>({...t,i,ds:mine.filter(d=>t.p.includes(d.t.split(' : ')[0]))})).filter(t=>t.ds.length);
