@@ -255,8 +255,11 @@ function classify(w,s,prev){
   if(['s','x','e','es'].some(a=>lw===ls+a||ls===lw+a))return prev&&PRON.has(prev.toLowerCase().replace(/'/g,'’'))?'sujet':'pluriel';
   return 'lex';
 }
-function diff(ref,ans){
-  const a=tok(ref),b=tok(ans),n=a.length,m=b.length;
+function diff(ref,ans,lenient){
+  const a=tok(ref);let b=tok(ans);
+  // Niveau 1 : ni majuscules ni points ne sont comptés
+  if(lenient)b=b.filter(t=>!/^[.!?]$/.test(t)).map(t=>a.includes(t)?t:t.charAt(0).toLowerCase()+t.slice(1));
+  const n=a.length,m=b.length;
   const L=Array.from({length:n+1},()=>new Uint16Array(m+1));
   for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
   const ops=[];let i=0,j=0;
@@ -370,7 +373,7 @@ function work(cfg){
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>speak(sentences(d.x)[+b.dataset.s],cfg.rate*.9));
   $('#check').onclick=async()=>{const a=$('#ans').value.trim();if(!a){$('#msg').textContent='Ta feuille est vide : écris la dictée avant de corriger.';return}
     const btn=$('#check');btn.disabled=true;$('#msg').textContent='Correction en cours…';
-    const r=diff(d.x,a);const miss=r.ops.filter(o=>o.k==='sub'||o.k==='miss').map(o=>o.w).filter(w=>!isP(w));
+    const r=diff(d.x,a,lv===1);const miss=r.ops.filter(o=>o.k==='sub'||o.k==='miss').map(o=>o.w).filter(w=>!isP(w));
     let rid=null;
     try{rid=await rpc('submit_result',{tok:T(),did:d.id,score:r.score,err:r.err,cats:r.cats,miss})}
     catch(e){btn.disabled=false;$('#msg').textContent=e.message+' Ta dictée n’est pas perdue.';return}
