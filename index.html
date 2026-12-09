@@ -223,7 +223,7 @@ async function rpc(fn,args={}){
   if(!r.ok){
     const m=(data&&data.message)||'';
     if(/session_invalide/.test(m)){sess=null;keep();render();throw new Error('Ta session est terminée : reconnecte-toi.')}
-    throw new Error(m.includes('mot_de_passe_trop_court')?'Le mot de passe de l’enseignant doit faire au moins 8 caractères.':m.includes('deja_configure')?'Le compte enseignant est déjà configuré.':m.includes('deja_faite')?'Tu as déjà fait cette dictée : choisis-en une autre.':'Le serveur a refusé la demande. Réessaie.');
+    throw new Error(m.includes('mot_de_passe_trop_court')?'Le mot de passe de l’enseignant doit faire au moins 8 caractères.':m.includes('deja_configure')?'Le compte enseignant est déjà configuré.':m.includes('rien_a_refaire')?'Cet élève n’a aucune dictée ratée à refaire à son niveau.':m.includes('deja_faite')?'Tu as déjà fait cette dictée : choisis-en une autre.':'Le serveur a refusé la demande. Réessaie.');
   }
   return data;
 }
@@ -339,7 +339,7 @@ function setupForm(){
 function student(){
   const lv=ME.level,cfg=LEVELS[lv],mine=ME.dictations,res=ME.results;
   const P=pendingRem();if(P)cur=P.d;
-  if(!P&&cur&&res.some(x=>x.d===cur.id))choosing=true;
+  if(!P&&cur&&res.some(x=>x.d===cur.id)&&!secondLeft().includes(cur.id))choosing=true;
   if(!cur||!mine.find(d=>d.id===cur.id)){cur=mine[0]||null;listens=0;heard=false}
   const last=id=>res.filter(r=>r.d===id).slice(-1)[0];
   const m=avg(res.slice(-5).map(r=>r.score));
@@ -355,14 +355,24 @@ function student(){
   else if(cur)work(cfg);
 }
 
+/* Seconde chance : dictées ratées à refaire, dans l’ordre */
+const secondLeft=()=>(ME&&ME.second||[]).filter(x=>!x.done).map(x=>x.d);
+
 /* Choix du thème avant chaque dictée */
 let choosing=true;
 const THEMES=[{n:'Histoire',ic:'🏰',p:['Histoire']},{n:'Géographie',ic:'🗺️',p:['Géographie']},{n:'Sciences',ic:'🔬',p:['Sciences']},{n:'Arts',ic:'🎨',p:['Peintres','Arts','Compositeurs','Musique','Littérature']},{n:'Sport et citoyenneté',ic:'🏅',p:['Sport','EMC']}];
 function chooser(){
   const mine=ME.dictations,res=ME.results,done=id=>res.some(r=>r.d===id);
   const T2=THEMES.map((t,i)=>({...t,i,ds:mine.filter(d=>t.p.includes(d.t.split(' : ')[0]))})).filter(t=>t.ds.length);
-  if(mine.every(d=>done(d.id))){$('#work').innerHTML=`<div class="card" role="status" style="text-align:center;padding:40px 20px"><h2 style="font-size:28px;color:var(--blue)">🎉 Tu as fait toutes les dictées du niveau ${ME.level} !</h2><p>Préviens ton enseignant : il te donnera de nouvelles dictées.</p></div>`;return}
-  $('#work').innerHTML=`<div class="sheet"><div class="sheet-head"><h2 class="script">Choisis ton thème</h2></div>
+  const SL=secondLeft().filter(id=>mine.some(d=>d.id===id));
+  if(SL.length){const all=(ME.second||[]).length,k=all-SL.length+1,d=mine.find(x=>x.id===SL[0]);
+    $('#work').innerHTML=`<div class="card" style="text-align:center;padding:36px 20px"><div style="font-size:48px" aria-hidden="true">🔁</div><h2 style="font-size:30px;color:var(--blue)">Seconde chance</h2>
+     <p>Ton enseignant te donne une seconde chance : tu vas refaire, dans l’ordre, les dictées où tu avais fait des erreurs.</p>
+     <p style="font-size:20px"><b>Dictée ${k} sur ${all}</b> : ${esc(d.t)}</p><button class="btn" id="sc-go" style="margin-top:10px">Commencer</button></div>`;
+    $('#sc-go').onclick=()=>{cur=d;choosing=false;listens=0;heard=false;student()};return}
+  const scDone=ME.second&&ME.second.length?`<div class="card" role="status" style="margin-bottom:14px;text-align:center"><b>🎉 Bravo, tu as terminé ta seconde chance !</b></div>`:'';
+  if(mine.every(d=>done(d.id))){$('#work').innerHTML=scDone+`<div class="card" role="status" style="text-align:center;padding:40px 20px"><h2 style="font-size:28px;color:var(--blue)">🎉 Tu as fait toutes les dictées du niveau ${ME.level} !</h2><p>Préviens ton enseignant : il te donnera de nouvelles dictées.</p></div>`;return}
+  $('#work').innerHTML=scDone+`<div class="sheet"><div class="sheet-head"><h2 class="script">Choisis ton thème</h2></div>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:20px">${T2.map(t=>{const left=t.ds.filter(d=>!done(d.id)).length;
      return `<button class="btn ghost" data-th="${t.i}" ${left?'':'disabled'} style="min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:24px"><span style="font-size:44px" aria-hidden="true">${t.ic}</span>${esc(t.n)}<span class="note" style="font-size:15px">${left?`${left} dictée${left>1?'s':''} à faire`:'Thème terminé ✓'}</span></button>`}).join('')}</div></div>`;
   document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{
@@ -398,6 +408,7 @@ function work(cfg){
     try{rid=await rpc('submit_result',{tok:T(),did:d.id,score:r.score,err:r.err,cats:r.cats,miss,ans:a})}
     catch(e){btn.disabled=false;$('#msg').textContent=e.message+' Ta dictée n’est pas perdue.';return}
     ME.results.push({id:rid,d:d.id,score:r.score,err:r.err,ex:[],ans:a});
+    {const it=(ME.second||[]).find(x=>x.d===d.id&&!x.done);if(it)it.done=true}
     try{sessionStorage.removeItem(dk)}catch(_){}
     correct(r,rid);
     if(r.err===0){try{const old=ME.level;ME=await rpc('student_home',{tok:T()});
@@ -607,7 +618,7 @@ function board(S){
     ${help.length?`<h2 style="margin-top:20px;font-size:18px">Élèves à accompagner</h2><div class="help">${help.map(id=>`<button data-sel="${id}">${id}</button>`).join('')}</div>`:''}</div>
   </div>
   <div class="card"><h2 style="margin-bottom:8px">Résultats des élèves</h2><p class="note" style="margin:0 0 8px">Cliquez sur un élève pour voir son détail. Le niveau se change directement dans le tableau.</p><div class="scroll"><table><thead><tr><th>N°</th><th>Identifiant</th><th>Niveau</th><th class="hide-s">Dictées</th><th>Moyenne</th><th>Progrès</th><th class="hide-s">Difficulté principale</th><th class="hide-s">Exercices</th></tr></thead><tbody>${ids.map((id,i)=>{const s=st[id];
-    return `<tr class="click" data-row="${id}"><td class="n">${i+1}</td><td><button class="link" data-sel="${id}">${id}</button></td><td><select data-id="${id}" aria-label="Niveau de ${id}">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select></td><td class="n hide-s">${s.r.length}</td><td class="n">${s.m===null?'–':s.m+' %'}</td><td><div style="display:flex;align-items:center;gap:8px">${spark(s.sc)}${s.delta!==null?`<span class="${s.delta>=0?'up':'down'}" style="font-weight:700;font-size:14px;white-space:nowrap">${s.delta>=0?'+':''}${s.delta}</span>`:''}</div></td><td class="hide-s">${s.main?`<span class="chip" style="color:var(--c-${s.main})"><i></i>${esc(CATS[s.main].n)}</span>`:'–'}</td><td class="n hide-s">${s.ex.length?`${s.ex.length} · ${s.exr} %`:'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
+    return `<tr class="click" data-row="${id}"><td class="n">${i+1}</td><td><button class="link" data-sel="${id}">${id}</button>${(TD.accounts.find(a=>a.id===id)||{}).second?' <span title="Seconde chance en cours">🔁</span>':''}</td><td><select data-id="${id}" aria-label="Niveau de ${id}">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select></td><td class="n hide-s">${s.r.length}</td><td class="n">${s.m===null?'–':s.m+' %'}</td><td><div style="display:flex;align-items:center;gap:8px">${spark(s.sc)}${s.delta!==null?`<span class="${s.delta>=0?'up':'down'}" style="font-weight:700;font-size:14px;white-space:nowrap">${s.delta>=0?'+':''}${s.delta}</span>`:''}</div></td><td class="hide-s">${s.main?`<span class="chip" style="color:var(--c-${s.main})"><i></i>${esc(CATS[s.main].n)}</span>`:'–'}</td><td class="n hide-s">${s.ex.length?`${s.ex.length} · ${s.exr} %`:'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
   chart($('#cc'),weeks(all),{label:'Progression de la classe'});
   $('#gomdp')&&($('#gomdp').onclick=()=>{tab='mdp';render()});
   document.querySelectorAll('select[data-id]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=async()=>{if(await act('set_level',{uid:s.dataset.id,lv:+s.value})){TD.accounts.find(a=>a.id===s.dataset.id).level=+s.value}}});
@@ -619,8 +630,13 @@ function pupil(S,id){
   const s=stats(S,id);
   const words={};s.r.forEach(r=>(r.miss||[]).forEach(w=>{const k=w.toLowerCase();words[k]=(words[k]||0)+1}));
   const tw=Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const acc=TD.accounts.find(a=>a.id===id)||{},lastD={};
+  TD.results.filter(r=>r.a===id&&r.d).forEach(r=>lastD[r.d]=r);
+  const toRedo=Object.values(lastD).filter(r=>r.err>0&&(S.dict.find(d=>d.id===r.d)||{}).lv===S.lv[id]).length;
+  const sc=acc.second?`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span><b>🔁 Seconde chance en cours :</b> ${acc.second.done} / ${acc.second.n} dictée${acc.second.n>1?'s':''} refaite${acc.second.done>1?'s':''}.</span><button class="btn ghost" id="sc-off">Arrêter la seconde chance</button></div>`
+    :`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span class="note">${toRedo?`<b>${toRedo} dictée${toRedo>1?'s':''}</b> avec des erreurs au niveau ${S.lv[id]}. L’élève les refera dans l’ordre où il les a faites.`:`Aucune dictée ratée à refaire au niveau ${S.lv[id]}.`}</span><button class="btn" id="sc-on" ${toRedo?'':'disabled'}>🔁 Seconde chance</button></div>`;
   $('#tp').innerHTML=`<button class="btn ghost back" id="bk">← Retour au tableau de bord</button>
-  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute vers le niveau ${S.lv[id]+1}</span>`:''}</div>
+  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}
   <div class="kpis">
    <div class="card"><strong>${s.m??'–'} %</strong><span>moyenne sur ${s.r.length} dictée${s.r.length>1?'s':''}</span></div>
    <div class="card"><strong class="${s.delta===null?'':s.delta>=0?'up':'down'}">${s.delta===null?'–':(s.delta>=0?'+':'')+s.delta}</strong><span>points de progrès (dernières dictées par rapport aux premières)</span></div>
@@ -633,6 +649,9 @@ function pupil(S,id){
   <div class="card scroll"><h2 style="margin-bottom:8px">Historique</h2><table><thead><tr><th>Date</th><th>Dictée</th><th>Note</th><th>Fautes</th><th class="hide-s">Erreurs</th><th>Exercice</th></tr></thead><tbody>${s.r.slice().reverse().map(r=>`<tr><td class="n" style="text-align:left">${dfmt(r.date)}</td><td>${esc(r.t)}</td><td class="n">${r.score} %</td><td class="n">${r.err}</td><td class="hide-s"><div style="display:flex;flex-wrap:wrap;gap:4px">${Object.entries(r.cats||{}).filter(([c])=>CATS[c]).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<span class="chip" style="color:var(--c-${c})"><i></i>${esc(CATS[c].n)} ${n}</span>`).join('')}</div></td><td>${(r.ex||[]).filter(e=>CATS[e.cat]).map(e=>`<span class="chip" style="color:var(--c-${e.cat})">${e.ok}/${e.total}</span>`).join(' ')||'<span class="note">non fait</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="note">Pas encore de dictée.</td></tr>'}</tbody></table></div>`;
   chart($('#pc'),s.r.map(r=>({l:dfmt(r.date),y:r.score})),{label:'Progression de '+id});
   $('#bk').onclick=()=>{sel=null;render()};
+  {const on=$('#sc-on'),off=$('#sc-off');
+   if(on)on.onclick=async()=>{if(await act('set_second_chance',{uid:id,on_:true})){TD=null;render()}};
+   if(off)off.onclick=async()=>{if(await act('set_second_chance',{uid:id,on_:false})){TD=null;render()}};}
   $('#plv').onchange=async e=>{if(await act('set_level',{uid:id,lv:+e.target.value}))TD.accounts.find(a=>a.id===id).level=+e.target.value};
 }
 

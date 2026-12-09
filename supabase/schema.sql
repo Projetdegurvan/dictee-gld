@@ -212,5 +212,5 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- Passage automatique de niveau (5 dictées sans faute) : voir supabase/passage_niveau.sql puis supabase/remediation.sql, à exécuter après ce fichier.
+-- Passage automatique de niveau (5 dictées sans faute) : voir supabase/passage_niveau.sql, puis remediation.sql, puis seconde_chance.sql, à exécuter dans cet ordre après ce fichier.
 -- Dictées de départ : voir supabase/dictees.sql (68 dictées par niveau)
