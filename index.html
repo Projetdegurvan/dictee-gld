@@ -234,8 +234,23 @@ const avg=a=>a.length?Math.round(a.reduce((s,x)=>s+x,0)/a.length):null;
 
 /* ---------- serveur ---------- */
 let sess=null;
-try{sess=JSON.parse(localStorage.getItem('gld-session'))}catch(e){}
-const keep=()=>{try{sess?localStorage.setItem('gld-session',JSON.stringify(sess)):localStorage.removeItem('gld-session')}catch(e){}};
+/* Session : celle de l'enseignant est gardée ; celle d'un élève est oubliée quand l'application est fermée
+   (sessionStorage), et aussi si la page est restée fermée plus de 2 minutes (restauration des onglets). */
+const AWAY=2*60*1000;
+try{
+  sess=JSON.parse(sessionStorage.getItem('gld-session'))||JSON.parse(localStorage.getItem('gld-session'));
+  if(sess&&sess.role!=='enseignant'){
+    const left=+sessionStorage.getItem('gld-quitte')||0,old=!sessionStorage.getItem('gld-session');
+    if(old||(left&&Date.now()-left>AWAY)){const t=sess.token;sess=null;localStorage.removeItem('gld-session');sessionStorage.removeItem('gld-session');
+      setTimeout(()=>rpc('logout',{tok:t}).catch(()=>{}),0)}
+  }
+  sessionStorage.removeItem('gld-quitte');
+}catch(e){sess=null}
+const keep=()=>{try{
+  localStorage.removeItem('gld-session');sessionStorage.removeItem('gld-session');
+  if(sess)(sess.role==='enseignant'?localStorage:sessionStorage).setItem('gld-session',JSON.stringify(sess));
+}catch(e){}};
+addEventListener('pagehide',()=>{try{if(sess&&sess.role!=='enseignant')sessionStorage.setItem('gld-quitte',String(Date.now()))}catch(e){}});
 async function rpc(fn,args={}){
   let r;
   try{r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)})}
