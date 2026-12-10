@@ -531,11 +531,7 @@ function work(cfg){
   $('#ans').oninput=e=>{try{sessionStorage.setItem(dk,e.target.value)}catch(_){}mirrorSync()};
   $('#ans').addEventListener('scroll',()=>{const m=$('#mir');if(m)m.scrollTop=$('#ans').scrollTop});
   mirrorSync();bindDys();
-  if(cfg.ctrl)return player(d,cfg);
-  $('#play').onclick=()=>{if(listens>=cfg.max||speaking)return;const p=$('#play');p.classList.add('on');
-    speak(d.x,cfg.rate,ok=>{p.classList.remove('on');if(!ok)return;const first=!heard;heard=true;if(first&&cfg.sent){const v=$('#ans').value;work(cfg);$('#ans').value=v;mirrorSync()}},
-      ()=>{listens++;$('#cnt').textContent=left();if(listens>=cfg.max)p.disabled=true})};
-  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>speak(sentences(d.x)[+b.dataset.s],cfg.rate*.9));
+  player(d,cfg);
   $('#check').onclick=async()=>{const a=$('#ans').value.trim();if(!a){$('#msg').textContent='Ta feuille est vide : écris la dictée avant de corriger.';return}
     const btn=$('#check');btn.disabled=true;$('#msg').textContent='Correction en cours…';
     const r=diff(d.x,a,ME.level<=1);const miss=r.ops.filter(o=>o.k==='sub'||o.k==='miss').map(o=>o.w).filter(w=>!isP(w));
