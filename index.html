@@ -64,6 +64,8 @@ details.lv .card{margin-top:10px}
 .play{width:64px;height:64px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
 .play svg{width:28px;height:28px}
 .play:disabled{opacity:.4;cursor:not-allowed}
+.play.small{width:48px;height:48px;background:var(--blue)}.play.small svg{width:22px;height:22px}
+.grp{font-weight:700;color:var(--blue);white-space:nowrap}
 .counter{font-size:15px;color:var(--soft)}
 .hints{padding:10px 20px;background:var(--blue-bg);font-size:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hints em{font-style:normal;font-weight:700;background:var(--paper);border-radius:6px;padding:0 8px}
@@ -190,7 +192,7 @@ const SUPABASE_URL='https://uhsbqdldonnvejjabjel.supabase.co';
 const SUPABASE_KEY='sb_publishable_XEG_SFCdurl4WKIcJTVqNg_-Dl2Hicc';
 const LEVELS={
  0:{rate:.65,max:Infinity,hint:'words',desc:'Un seul groupe nominal, avec des mots très simples'},
- 1:{rate:.7,max:Infinity,hint:'words',desc:'Groupes nominaux au pluriel : déterminant + nom + adjectif'},
+ 1:{rate:.7,max:Infinity,hint:'words',ctrl:true,desc:'Groupes nominaux au pluriel : déterminant + nom + adjectif'},
  2:{rate:.75,max:Infinity,hint:'words',desc:'Une phrase au présent : sujet + verbe + complément (6 ou 7 mots)'},
  3:{rate:.8,max:3,hint:'first',desc:'Une phrase au présent ou au futur : homophones, accords dans le groupe nominal'},
  4:{rate:.85,max:3,hint:'none',desc:'Deux phrases : présent, futur, imparfait, passé composé'},
@@ -332,7 +334,7 @@ function frVoices(){
   vs.filter(v=>/^fr/i.test(v.lang)).forEach(add);
   return o;
 }
-function speak(text,rate,done,onstart){
+function speak(text,rate,done,onstart,opt={}){
   const sy=window.speechSynthesis,m=$('#msg');
   const fin=ok=>{speaking=false;done&&done(ok)};
   if(!sy){if(m)m.textContent='La lecture à voix haute n’est pas disponible sur ce navigateur. Utilise Edge ou Chrome.';fin(false);return}
@@ -345,12 +347,13 @@ function speak(text,rate,done,onstart){
     const attempt=k=>{
       if(tok!==spkTok)return;
       if(k>=cands.length){BADV.clear();saveV();if(m)m.innerHTML='<b>On n’entend rien ?</b> Vérifie que le son de l’ordinateur est allumé et que le casque est branché. Si ça ne marche toujours pas, préviens ton enseignant.';fin(false);return}
-      const v=cands[k];let started=false,idx=0;
+      const v=cands[k];let started=false,idx=Math.min(opt.from||0,parts.length-1);
       const fail=()=>{if(tok!==spkTok||started)return;clearTimeout(t);if(v){BADV.add(v.name);saveV()}sy.cancel();setTimeout(()=>attempt(k+1),150)};
       const t=setTimeout(fail,3000);
       const next=()=>{
         if(tok!==spkTok)return;
         if(idx>=parts.length){fin(true);return}
+        opt.onpart&&opt.onpart(idx,parts.length);
         const u=new SpeechSynthesisUtterance(parts[idx++]);u.lang='fr-FR';u.rate=rate;if(v)u.voice=v;
         u.onstart=()=>{if(tok!==spkTok)return;if(!started){started=true;clearTimeout(t);if(v){GOODV=v.name;BADV.delete(v.name);saveV()}if(m&&/On n’entend rien/.test(m.textContent))m.textContent='';onstart&&onstart(v)}};
         u.onend=()=>{if(tok!==spkTok)return;if(started)next();else fail()};
@@ -365,6 +368,20 @@ function speak(text,rate,done,onstart){
   // Les voix se chargent parfois après l'ouverture de la page
   if(sy.getVoices().length)go();
   else{let w=false;const ok=()=>{if(w)return;w=true;go()};sy.addEventListener('voiceschanged',ok,{once:true});setTimeout(ok,1500)}
+}
+/* Niveau 1 : lecture avec pause et retour au début du groupe nominal */
+const ICON_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+const ICON_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+function player(d,cfg){
+  const P={idx:0,n:(d.x.replace(/[«»]/g,'').replace(/\s*\n+\s*/g,'. ').match(/[^.!?]+[.!?]*/g)||['x']).filter(x=>x.trim()).length,on:false},pb=$('#play'),bb=$('#back1'),g=$('#grp');
+  const show=()=>{pb.innerHTML=P.on?ICON_PAUSE:ICON_PLAY;pb.setAttribute('aria-label',P.on?'Pause':'Écouter');pb.classList.toggle('on',P.on);g.textContent=`Groupe ${P.idx+1} / ${P.n}`};
+  const play=()=>{P.on=true;show();
+    speak(d.x,cfg.rate,ok=>{if(!P.on)return;P.on=false;if(ok){P.idx=0;heard=true}show()},()=>{listens++},
+      {from:P.idx,onpart:(i,n)=>{P.idx=i;P.n=n;show()}})};
+  const pause=()=>{P.on=false;stopSpeak();show()};
+  pb.onclick=()=>P.on?pause():play();
+  bb.onclick=()=>{stopSpeak();play()}; // reprend au début du groupe en cours
+  show();
 }
 function stopSpeak(){spkTok++;speaking=false;window.speechSynthesis?.cancel()}
 
@@ -504,6 +521,7 @@ function work(cfg){
   $('#work').innerHTML=`<div class="sheet">
    <div class="sheet-head"><h2 class="script">${esc(d.t)}</h2>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">${dysBtn()}<span class="counter" id="cnt">${left()}</span>
+    ${cfg.ctrl?`<span class="grp" id="grp" aria-live="polite"></span><button class="play small" id="back1" aria-label="Revenir au début du groupe"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.9v12.2a1 1 0 0 1-1.55.83L10 13.2a1.4 1.4 0 0 1 0-2.4l8.45-5.73A1 1 0 0 1 20 5.9z"/></svg></button>`:''}
     <button class="play" id="play" aria-label="Écouter la dictée" ${listens>=cfg.max?'disabled':''}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
    ${hint}${sent}
    <div class="wbox"><div class="mirror" id="mir" aria-hidden="true"></div><textarea class="write seyes" id="ans" aria-label="Écris la dictée ici" spellcheck="false" autocorrect="off" autocapitalize="sentences" placeholder="Écoute, puis écris ici…"></textarea></div>
@@ -513,6 +531,7 @@ function work(cfg){
   $('#ans').oninput=e=>{try{sessionStorage.setItem(dk,e.target.value)}catch(_){}mirrorSync()};
   $('#ans').addEventListener('scroll',()=>{const m=$('#mir');if(m)m.scrollTop=$('#ans').scrollTop});
   mirrorSync();bindDys();
+  if(cfg.ctrl)return player(d,cfg);
   $('#play').onclick=()=>{if(listens>=cfg.max||speaking)return;const p=$('#play');p.classList.add('on');
     speak(d.x,cfg.rate,ok=>{p.classList.remove('on');if(!ok)return;const first=!heard;heard=true;if(first&&cfg.sent){const v=$('#ans').value;work(cfg);$('#ans').value=v;mirrorSync()}},
       ()=>{listens++;$('#cnt').textContent=left();if(listens>=cfg.max)p.disabled=true})};
