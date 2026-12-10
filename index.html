@@ -618,7 +618,12 @@ function buildItems(cat,r){
     out.push({q:join(sent),c:ch.map(x=>x.replace(/'/g,'’')),own:true});
   }
   shuf(BANK[cat]).forEach(([q,c])=>{if(out.length<4)out.push({q,c})});
-  return out.map(it=>({...it,a:it.c[0],c:shuf(it.c)}));
+  /* Place de la bonne réponse : tirée au hasard mais équilibrée dans l’exercice (autant à gauche qu’à droite), dans un ordre imprévisible. */
+  const items=out.map(it=>({...it,a:it.c[0]})),by={};
+  items.forEach(it=>{const n=it.c.length;(by[n]=by[n]||[]).push(it)});
+  Object.values(by).forEach(g=>{const n=g[0].c.length,off=Math.floor(Math.random()*n),pos=shuf(g.map((_,k)=>(k+off)%n));
+    g.forEach((it,k)=>{const o=shuf(it.c.slice(1));o.splice(pos[k],0,it.a);it.c=o})});
+  return items;
 }
 
 function exercise(cat,r,rid){
