@@ -189,6 +189,7 @@ tbody tr.click:hover{background:var(--blue-bg)}
 const SUPABASE_URL='https://uhsbqdldonnvejjabjel.supabase.co';
 const SUPABASE_KEY='sb_publishable_XEG_SFCdurl4WKIcJTVqNg_-Dl2Hicc';
 const LEVELS={
+ 0:{rate:.65,max:Infinity,hint:'words',desc:'Un seul groupe nominal, avec des mots très simples'},
  1:{rate:.7,max:Infinity,hint:'words',desc:'Groupes nominaux au pluriel : déterminant + nom + adjectif'},
  2:{rate:.75,max:Infinity,hint:'words',desc:'Une phrase au présent : sujet + verbe + complément (6 ou 7 mots)'},
  3:{rate:.8,max:3,hint:'first',desc:'Une phrase au présent ou au futur : homophones, accords dans le groupe nominal'},
@@ -518,7 +519,7 @@ function work(cfg){
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>speak(sentences(d.x)[+b.dataset.s],cfg.rate*.9));
   $('#check').onclick=async()=>{const a=$('#ans').value.trim();if(!a){$('#msg').textContent='Ta feuille est vide : écris la dictée avant de corriger.';return}
     const btn=$('#check');btn.disabled=true;$('#msg').textContent='Correction en cours…';
-    const r=diff(d.x,a,ME.level===1);const miss=r.ops.filter(o=>o.k==='sub'||o.k==='miss').map(o=>o.w).filter(w=>!isP(w));
+    const r=diff(d.x,a,ME.level<=1);const miss=r.ops.filter(o=>o.k==='sub'||o.k==='miss').map(o=>o.w).filter(w=>!isP(w));
     let rid=null;
     try{rid=await rpc('submit_result',{tok:T(),did:d.id,score:r.score,err:r.err,cats:r.cats,miss,ans:a})}
     catch(e){btn.disabled=false;$('#msg').textContent=e.message+' Ta dictée n’est pas perdue.';return}
@@ -578,7 +579,7 @@ function lockCheck(){
 function pendingRem(){
   const L=(ME.results||[]).slice(-1)[0];if(!L||!L.err||!L.ans)return null;
   const d=ME.dictations.find(x=>x.id===L.d);if(!d)return null;
-  const r=diff(d.x,L.ans,ME.level===1),N=needs(r,L.id);
+  const r=diff(d.x,L.ans,ME.level<=1),N=needs(r,L.id);
   return N.needEx||N.needCp?{d,r,rid:L.id}:null;
 }
 
@@ -752,10 +753,13 @@ function board(S){
     ${help.length?`<h2 style="margin-top:20px;font-size:18px">Élèves à accompagner</h2><div class="help">${help.map(id=>`<button data-sel="${id}">${id}</button>`).join('')}</div>`:''}</div>
   </div>
   <div class="card"><h2 style="margin-bottom:8px">Résultats des élèves</h2><p class="note" style="margin:0 0 8px">Cliquez sur un élève pour voir son détail. Le niveau se change directement dans le tableau.</p><div class="scroll"><table><thead><tr><th>N°</th><th>Identifiant</th><th>Niveau</th><th class="hide-s">Dictées</th><th>Moyenne</th><th>Progrès</th><th class="hide-s">Difficulté principale</th><th class="hide-s">Exercices</th></tr></thead><tbody>${ids.map((id,i)=>{const s=st[id];
-    return `<tr class="click" data-row="${id}"><td class="n">${i+1}</td><td><button class="link" data-sel="${id}">${id}</button>${(TD.accounts.find(a=>a.id===id)||{}).second?' <span title="Seconde chance en cours">🔁</span>':''}</td><td><select data-id="${id}" aria-label="Niveau de ${id}">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select></td><td class="n hide-s">${s.r.length}</td><td class="n">${s.m===null?'–':s.m+' %'}</td><td><div style="display:flex;align-items:center;gap:8px">${spark(s.sc)}${s.delta!==null?`<span class="${s.delta>=0?'up':'down'}" style="font-weight:700;font-size:14px;white-space:nowrap">${s.delta>=0?'+':''}${s.delta}</span>`:''}</div></td><td class="hide-s">${s.main?`<span class="chip" style="color:var(--c-${s.main})"><i></i>${esc(CATS[s.main].n)}</span>`:'–'}</td><td class="n hide-s">${s.ex.length?`${s.ex.length} · ${s.exr} %`:'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
+    return `<tr class="click" data-row="${id}"><td class="n">${i+1}</td><td><button class="link" data-sel="${id}">${id}</button>${(TD.accounts.find(a=>a.id===id)||{}).second?' <span title="Seconde chance en cours">🔁</span>':''}</td><td><select data-id="${id}" aria-label="Niveau de ${id}">${[0,1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]>0?` <button class="btn ghost" data-l0="${id}" style="min-height:36px;padding:2px 10px;font-size:14px" title="Envoyer ${id} au niveau 0 (très facile)">Niveau 0</button>`:''}</td><td class="n hide-s">${s.r.length}</td><td class="n">${s.m===null?'–':s.m+' %'}</td><td><div style="display:flex;align-items:center;gap:8px">${spark(s.sc)}${s.delta!==null?`<span class="${s.delta>=0?'up':'down'}" style="font-weight:700;font-size:14px;white-space:nowrap">${s.delta>=0?'+':''}${s.delta}</span>`:''}</div></td><td class="hide-s">${s.main?`<span class="chip" style="color:var(--c-${s.main})"><i></i>${esc(CATS[s.main].n)}</span>`:'–'}</td><td class="n hide-s">${s.ex.length?`${s.ex.length} · ${s.exr} %`:'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
   chart($('#cc'),weeks(all),{label:'Progression de la classe'});
   $('#gomdp')&&($('#gomdp').onclick=()=>{tab='mdp';render()});
   {const b=$('#sc-all');if(b)b.onclick=async()=>{if(!confirm('Lancer une seconde chance pour tous les élèves qui ont des dictées ratées à leur niveau ?'))return;b.disabled=true;if(await act('set_second_chance_all',{})){TD=null;render()}else b.disabled=false}}
+  document.querySelectorAll('[data-l0]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.l0;
+    if(!confirm(`Envoyer ${id} au niveau 0 (un seul groupe nominal, mots très simples) ?`))return;
+    if(await act('set_level',{uid:id,lv:0})){TD.accounts.find(a=>a.id===id).level=0;render()}});
   document.querySelectorAll('select[data-id]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=async()=>{if(await act('set_level',{uid:s.dataset.id,lv:+s.value})){TD.accounts.find(a=>a.id===s.dataset.id).level=+s.value}}});
   document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=e=>{e.stopPropagation();sel=b.dataset.sel;render();scrollTo(0,0)});
   document.querySelectorAll('[data-row]').forEach(r=>r.onclick=()=>{sel=r.dataset.row;render();scrollTo(0,0)});
@@ -770,7 +774,7 @@ function pupil(S,id){
     :`<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><span class="note">${toRedo?`<b>${toRedo} dictée${toRedo>1?'s':''}</b> avec des erreurs au niveau ${S.lv[id]}. L’élève les refera dans l’ordre où il les a faites.`:`Aucune dictée ratée à refaire au niveau ${S.lv[id]}.`}</span><button class="btn" id="sc-on" ${toRedo?'':'disabled'}>🔁 Seconde chance</button></div>`;
   const scP=scx.n?`<p class="note" style="margin:-8px 0 18px">Seconde chance, depuis le début : ${scLine(scx)}.</p>`:'';
   $('#tp').innerHTML=`<button class="btn ghost back" id="bk">← Retour au tableau de bord</button>
-  <div class="who2"><h2>${id}</h2><label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute du premier coup vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}${scP}
+  <div class="who2"><h2>${id}</h2>${S.lv[id]>0?`<button class="btn ghost" id="pl0">⬇ Niveau 0</button>`:''}<label for="plv" style="margin:0">Niveau</label><select id="plv" style="width:auto">${[0,1,2,3,4,5,6].map(n=>`<option ${n===S.lv[id]?'selected':''}>${n}</option>`).join('')}</select>${S.lv[id]<6?`<span class="note">${(TD.accounts.find(a=>a.id===id)||{}).perfect||0} / 5 dictées sans faute du premier coup vers le niveau ${S.lv[id]+1}</span>`:''}</div>${sc}${scP}
   <div class="kpis">
    <div class="card"><strong>${s.m??'–'} %</strong><span>moyenne sur ${s.r.length} dictée${s.r.length>1?'s':''}</span></div>
    <div class="card"><strong class="${s.delta===null?'':s.delta>=0?'up':'down'}">${s.delta===null?'–':(s.delta>=0?'+':'')+s.delta}</strong><span>points de progrès (dernières dictées par rapport aux premières)</span></div>
@@ -786,14 +790,15 @@ function pupil(S,id){
   {const on=$('#sc-on'),off=$('#sc-off');
    if(on)on.onclick=async()=>{if(await act('set_second_chance',{uid:id,on_:true})){TD=null;render()}};
    if(off)off.onclick=async()=>{if(await act('set_second_chance',{uid:id,on_:false})){TD=null;render()}};}
+  $('#pl0')&&($('#pl0').onclick=async()=>{if(!confirm(`Envoyer ${id} au niveau 0 (un seul groupe nominal, mots très simples) ?`))return;if(await act('set_level',{uid:id,lv:0})){TD.accounts.find(a=>a.id===id).level=0;render()}});
   $('#plv').onchange=async e=>{if(await act('set_level',{uid:id,lv:+e.target.value}))TD.accounts.find(a=>a.id===id).level=+e.target.value};
 }
 
 function dicts(S){
-  $('#tp').innerHTML=`<div class="dgrid"><div class="dl">${[1,2,3,4,5,6].map(l=>{const ds=S.dict.filter(d=>d.lv===l);return `<details class="lv"><summary>Niveau ${l} <span class="pill">${ds.length} dictée${ds.length>1?'s':''}</span><span class="note" style="font-weight:400">${esc(LEVELS[l].desc)}</span></summary>${ds.map(d=>`<div class="card"><h3>${esc(d.t)}<span class="note" style="font-weight:400">${d.x.split(/\s+/).length} mots</span><button class="x" data-del="${esc(d.id)}">Supprimer</button></h3><p>${esc(d.x)}</p></div>`).join('')}</details>`}).join('')}</div>
+  $('#tp').innerHTML=`<div class="dgrid"><div class="dl">${[0,1,2,3,4,5,6].map(l=>{const ds=S.dict.filter(d=>d.lv===l);return `<details class="lv"><summary>Niveau ${l} <span class="pill">${ds.length} dictée${ds.length>1?'s':''}</span><span class="note" style="font-weight:400">${esc(LEVELS[l].desc)}</span></summary>${ds.map(d=>`<div class="card"><h3>${esc(d.t)}<span class="note" style="font-weight:400">${d.x.split(/\s+/).length} mots</span><button class="x" data-del="${esc(d.id)}">Supprimer</button></h3><p>${esc(d.x)}</p></div>`).join('')}</details>`}).join('')}</div>
    <form class="card" id="nf"><h2>Ajouter une dictée</h2>
     <label for="nt">Titre</label><input type="text" id="nt" placeholder="Le jardin" maxlength="120">
-    <label for="nl">Niveau</label><select id="nl">${[1,2,3,4,5,6].map(n=>`<option>${n}</option>`).join('')}</select>
+    <label for="nl">Niveau</label><select id="nl">${[0,1,2,3,4,5,6].map(n=>`<option>${n}</option>`).join('')}</select>
     <label for="nx">Texte de la dictée</label><textarea class="plain" id="nx" rows="6" maxlength="2000" placeholder="Le jardin est plein de fleurs."></textarea>
     <label for="nh">Mots difficiles (niveaux 1 à 3), séparés par des virgules</label><input type="text" id="nh" placeholder="jardin, fleurs">
     <p class="err" id="nerr"></p><button class="btn" type="submit" id="nadd">Ajouter</button></form></div>`;

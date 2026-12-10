@@ -10,7 +10,7 @@ create table if not exists app.accounts(
   id text primary key,
   role text not null check (role in ('eleve','enseignant')),
   pwd_hash text,
-  level int not null default 1 check (level between 1 and 6),
+  level int not null default 1 check (level between 0 and 6),
   failed int not null default 0,
   locked_until timestamptz
 );
@@ -21,7 +21,7 @@ create table if not exists app.sessions(
 );
 create table if not exists app.dictations(
   id uuid primary key default gen_random_uuid(),
-  level int not null check (level between 1 and 6),
+  level int not null check (level between 0 and 6),
   title text not null check (length(title) between 1 and 120),
   body text not null check (length(body) between 1 and 2000),
   hints text[] not null default '{}',
@@ -212,5 +212,5 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- Passage automatique de niveau (5 dictées sans faute) : voir supabase/passage_niveau.sql, puis remediation.sql, puis seconde_chance.sql, à exécuter dans cet ordre après ce fichier.
--- Dictées de départ : voir supabase/dictees.sql (68 dictées par niveau)
+-- Passage automatique de niveau (5 dictées sans faute) : voir supabase/passage_niveau.sql, puis remediation.sql, puis seconde_chance.sql, puis niveau0.sql, à exécuter dans cet ordre après ce fichier.
+-- Dictées de départ : voir supabase/dictees.sql (68 dictées par niveau, niveaux 0 à 6)
