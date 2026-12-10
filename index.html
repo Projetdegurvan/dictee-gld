@@ -77,6 +77,27 @@ textarea.write{display:block;width:100%;min-height:288px;border:0;resize:vertica
 .corr .fix{font-weight:700;position:relative;top:-.6em;font-size:.8em;margin-left:3px}
 .corr .miss{font-weight:700;border-bottom:3px dashed currentColor}
 .corr .extra{text-decoration:line-through;text-decoration-thickness:2px}
+/* Lecture facilitée (dys) : police OpenDyslexic, grands caractères, b d p q en couleur */
+@font-face{font-family:OpenDyslexic;src:url(fonts/OpenDyslexic-Regular.woff) format('woff');font-display:swap}
+@font-face{font-family:OpenDyslexic;font-weight:700;src:url(fonts/OpenDyslexic-Bold.woff) format('woff');font-display:swap}
+:root{--l-b:light-dark(#d7263d,#ff6b7d);--l-d:light-dark(#1d5fd0,#7fb0ff);--l-p:light-dark(#1f8a3a,#6fdc8c);--l-q:light-dark(#c25e00,#ffb05c)}
+.dl-b{color:var(--l-b)!important}.dl-d{color:var(--l-d)!important}.dl-p{color:var(--l-p)!important}.dl-q{color:var(--l-q)!important}
+.dysbtn{min-height:44px;border-radius:10px;border:2px solid var(--blue);background:var(--paper);color:var(--blue);font:700 16px Andika,sans-serif;padding:6px 12px;cursor:pointer}
+.dysbtn[aria-pressed="true"]{background:var(--blue);color:#fff}
+.wbox{position:relative}
+.mirror{display:none}
+.dys #work,.dys #work button,.dys #work input{font-family:OpenDyslexic,Andika,sans-serif}
+.dys #work .script{font-family:OpenDyslexic,Andika,sans-serif;font-weight:700;font-size:26px}
+.dys #work .hints{font-size:24px;line-height:1.8}
+.dys #work .corr{font-size:30px;line-height:84px;letter-spacing:.03em;word-spacing:.25em;background-image:none}
+.dys #work .items .q{font-size:24px;line-height:1.8}
+.dys #work .choices button,.dys #work .cp{font-size:24px!important}
+.dys #work .rule{font-size:20px;line-height:1.7}
+.dys textarea.write,.dys .mirror{font:32px/64px OpenDyslexic,Andika,sans-serif;letter-spacing:.03em;word-spacing:.25em;padding:6px 16px 6px 72px;white-space:pre-wrap;overflow-wrap:break-word}
+.dys textarea.write{position:relative;z-index:1;background:transparent!important;color:transparent;caret-color:var(--ink);min-height:390px}
+.dys textarea.write::placeholder{color:var(--soft)}
+.dys .mirror{display:block;position:absolute;inset:0;overflow:hidden;color:var(--blue);pointer-events:none;background:var(--paper) linear-gradient(90deg,transparent 56px,var(--red) 56px,var(--red) 58px,transparent 58px);background-image:linear-gradient(90deg,transparent 56px,var(--red) 56px,var(--red) 58px,transparent 58px),repeating-linear-gradient(180deg,transparent 0 63px,var(--rule-s) 63px 64px)}
+
 .legend{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-top:1px solid var(--line);background:var(--paper)}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:3px 10px;border-radius:99px;border:2px solid currentColor;white-space:nowrap;background:var(--paper)}
 .chip i{width:10px;height:10px;border-radius:50%;background:currentColor}
@@ -382,6 +403,36 @@ function setupForm(){
     try{sess=await rpc('teacher_setup',{pwd:a});keep();TD=null;tab='mdp';render()}catch(x){$('#serr').textContent=x.message}};
 }
 
+/* ---------- lecture facilitée (dys) ---------- */
+const dysKey=()=>'gld-dys-'+(sess&&sess.id||'');
+let DYS=false;
+const dysBtn=()=>`<button type="button" class="dysbtn" data-dys aria-pressed="${DYS}" title="Police adaptée, grands caractères, lettres b d p q en couleur">${DYS?'Aa ✓ Lecture facilitée':'Aa Lecture facilitée'}</button>`;
+const LETTERS=/[bdpq]/;
+function paintStr(t){let o='';for(const c of t)o+=LETTERS.test(c)?`<span class="dl-${c}">${c}</span>`:esc(c);return o}
+function mirrorSync(){const m=$('#mir'),a=$('#ans');if(!m||!a)return;m.innerHTML=DYS?paintStr(a.value)+'\n':'';m.scrollTop=a.scrollTop}
+function paintNode(root){
+  if(!DYS||!root)return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;
+    if(!p||!LETTERS.test(n.nodeValue)||p.closest('textarea,script,style,.mirror,.dlw,.counter,.score,.chip,.corr .w[style]'))return NodeFilter.FILTER_REJECT;return NodeFilter.FILTER_ACCEPT}});
+  const list=[];while(w.nextNode())list.push(w.currentNode);
+  list.forEach(n=>{const w=document.createElement('span');w.className='dlw';w.innerHTML=paintStr(n.nodeValue);n.replaceWith(w)});
+}
+let dysObs=null;
+function applyDys(){
+  document.body.classList.toggle('dys',DYS);
+  document.querySelectorAll('[data-dys]').forEach(b=>{b.setAttribute('aria-pressed',DYS);b.textContent=DYS?'Aa ✓ Lecture facilitée':'Aa Lecture facilitée'});
+  const work=$('#work');
+  if(DYS&&work){paintNode(work);if(!dysObs){dysObs=new MutationObserver(ms=>{if(!DYS)return;ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1&&!n.matches('.dlw,[class^="dl-"]'))paintNode(n);else if(n.nodeType===3&&n.parentElement)paintNode(n.parentElement)}))});}
+    dysObs.disconnect();dysObs.observe(work,{childList:true,subtree:true});}
+  if(!DYS&&dysObs){dysObs.disconnect();document.querySelectorAll('#work .dlw').forEach(sp=>sp.replaceWith(document.createTextNode(sp.textContent)));work&&work.normalize()}
+  mirrorSync();
+}
+function bindDys(){
+  try{DYS=localStorage.getItem(dysKey())==='1'}catch(_){}
+  document.querySelectorAll('[data-dys]').forEach(b=>b.onclick=()=>{DYS=!DYS;try{localStorage.setItem(dysKey(),DYS?'1':'0')}catch(_){}applyDys()});
+  applyDys();
+}
+
 /* ---------- élève ---------- */
 function student(){
   const lv=ME.level,cfg=LEVELS[lv],mine=ME.dictations,res=ME.results;
@@ -436,16 +487,18 @@ function work(cfg){
   const sent=cfg.sent&&heard?`<div class="sentences"><span class="note" style="align-self:center">Relire une phrase :</span>${sentences(d.x).map((s,i)=>`<button class="btn ghost" data-s="${i}">Phrase ${i+1}</button>`).join('')}</div>`:'';
   $('#work').innerHTML=`<div class="sheet">
    <div class="sheet-head"><h2 class="script">${esc(d.t)}</h2>
-    <div style="display:flex;align-items:center;gap:12px"><span class="counter" id="cnt">${left()}</span>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">${dysBtn()}<span class="counter" id="cnt">${left()}</span>
     <button class="play" id="play" aria-label="Écouter la dictée" ${listens>=cfg.max?'disabled':''}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button></div></div>
    ${hint}${sent}
-   <textarea class="write seyes" id="ans" aria-label="Écris la dictée ici" spellcheck="false" autocorrect="off" autocapitalize="sentences" placeholder="Écoute, puis écris ici…"></textarea>
+   <div class="wbox"><div class="mirror" id="mir" aria-hidden="true"></div><textarea class="write seyes" id="ans" aria-label="Écris la dictée ici" spellcheck="false" autocorrect="off" autocapitalize="sentences" placeholder="Écoute, puis écris ici…"></textarea></div>
    <div class="sheet-foot"><span class="note" id="msg">${cfg.sent?'Écoute d’abord la dictée en entier, puis relis phrase par phrase.':d.x.includes('\n')?'Écris un groupe de mots par ligne. Pense aux accords du pluriel !':'Relis-toi bien avant de corriger.'}</span><button class="btn" id="check">Corriger</button></div></div>`;
   const dk='draft-'+sess.id+d.id;
   try{const dr=sessionStorage.getItem(dk);if(dr)$('#ans').value=dr}catch(_){}
-  $('#ans').oninput=e=>{try{sessionStorage.setItem(dk,e.target.value)}catch(_){}};
+  $('#ans').oninput=e=>{try{sessionStorage.setItem(dk,e.target.value)}catch(_){}mirrorSync()};
+  $('#ans').addEventListener('scroll',()=>{const m=$('#mir');if(m)m.scrollTop=$('#ans').scrollTop});
+  mirrorSync();bindDys();
   $('#play').onclick=()=>{if(listens>=cfg.max||speaking)return;const p=$('#play');p.classList.add('on');
-    speak(d.x,cfg.rate,ok=>{p.classList.remove('on');if(!ok)return;const first=!heard;heard=true;if(first&&cfg.sent){const v=$('#ans').value;work(cfg);$('#ans').value=v}},
+    speak(d.x,cfg.rate,ok=>{p.classList.remove('on');if(!ok)return;const first=!heard;heard=true;if(first&&cfg.sent){const v=$('#ans').value;work(cfg);$('#ans').value=v;mirrorSync()}},
       ()=>{listens++;$('#cnt').textContent=left();if(listens>=cfg.max)p.disabled=true})};
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>speak(sentences(d.x)[+b.dataset.s],cfg.rate*.9));
   $('#check').onclick=async()=>{const a=$('#ans').value.trim();if(!a){$('#msg').textContent='Ta feuille est vide : écris la dictée avant de corriger.';return}
@@ -476,13 +529,14 @@ function correct(r,rid){
   const found=Object.entries(r.cats).sort((a,b)=>b[1]-a[1]);
   const msg=r.err===0?'Bravo, aucune faute !':r.err<=2?'Très bien, presque parfait.':r.err<=5?'Bon travail ! Regarde tes erreurs : chaque couleur est un type d’erreur.':'Continue, tu vas progresser. Chaque couleur est un type d’erreur.';
   $('#work').innerHTML=`<div class="sheet">
-   <div class="sheet-head"><h2 class="script">${esc(d.t)}</h2><div class="score"><strong>${r.score} %</strong><span>${r.err} ${r.err>1?'fautes':'faute'}</span></div></div>
+   <div class="sheet-head"><h2 class="script">${esc(d.t)}</h2>${dysBtn()}<div class="score"><strong>${r.score} %</strong><span>${r.err} ${r.err>1?'fautes':'faute'}</span></div></div>
    <div class="hints">${msg} Mot barré : ta réponse, avec la bonne écriture au-dessus. Souligné en pointillés : mot oublié.</div>
    <div class="corr seyes">${html}</div>
    ${found.length?`<div class="legend">${found.map(([c,n])=>`<span class="chip" ${col(c)}><i></i>${esc(CATS[c].n)} : ${n}</span>`).join('')}</div>`:''}
    <div class="sheet-foot"><span class="note">Ton résultat est enregistré.</span><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ${found.length?'ghost':''}" id="back">Dictée suivante</button></span></div></div>
    <div id="exo"></div><div id="copie"></div>`;
   $('#back').onclick=()=>{choosing=true;listens=0;heard=false;student()};
+  bindDys();
   const N=needs(r,rid);REM={...N,rid};
   if(N.needEx)exercise(N.cat,r,rid);
   if(N.needCp)copie(N.words,rid);
@@ -764,7 +818,7 @@ function passwords(S){
     try{await rpc('set_passwords',{tok:T(),pwds:{enseignant:v}});$('#tpw').value='';$('#terr').textContent='Mot de passe changé.'}catch(e){$('#terr').textContent=e.message}};
 }
 
-$('#logout').onclick=async()=>{stopSpeak();const t=T();sess=null;keep();ME=null;choosing=true;TD=null;cur=null;sel=null;render();try{await rpc('logout',{tok:t})}catch(e){}};
+$('#logout').onclick=async()=>{stopSpeak();DYS=false;document.body.classList.remove('dys');dysObs&&dysObs.disconnect();const t=T();sess=null;keep();ME=null;choosing=true;TD=null;cur=null;sel=null;render();try{await rpc('logout',{tok:t})}catch(e){}};
 window.speechSynthesis?.getVoices();
 render();
 }
