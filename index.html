@@ -276,17 +276,60 @@ function diff(ref,ans,lenient){
 }
 function sentences(t){return t.match(/[^.!?]+[.!?]+[»\s]*/g)||[t]}
 
-function speak(text,rate,done){
-  const sy=window.speechSynthesis;
-  if(!sy){const m=$('#msg');if(m)m.textContent='La lecture à voix haute n’est pas disponible sur ce navigateur.';return}
-  sy.cancel();
-  const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,'').replace(/\s*\n+\s*/g,'. '));
-  u.lang='fr-FR';u.rate=rate;
-  const vs=sy.getVoices(),fr=vs.filter(v=>/^fr(-|_)FR/i.test(v.lang)),v=fr.find(v=>/natural/i.test(v.name)&&/denise|vivienne|eloise/i.test(v.name))||fr.find(v=>/natural|online/i.test(v.name))||fr.find(v=>/google/i.test(v.name))||fr[0]||vs.find(v=>/^fr/i.test(v.lang));
-  if(v)u.voice=v;
-  u.onend=u.onerror=()=>{speaking=false;done&&done()};
-  speaking=true;sy.speak(u);
+/* Lecture à voix haute robuste :
+   - essaie les voix françaises une par une (naturelles d'Edge, Google, puis voix installées sur l'ordinateur) ;
+   - si une voix ne démarre pas en 3 secondes (service en ligne bloqué, voix cassée), passe à la suivante ;
+   - lit phrase par phrase (Chrome coupe les textes longs) ;
+   - retient la voix qui marche pour les fois suivantes. */
+let spkTok=0,GOODV=null;const BADV=new Set();
+try{GOODV=localStorage.getItem('gld-voix');JSON.parse(localStorage.getItem('gld-voix-ko')||'[]').forEach(n=>BADV.add(n))}catch(_){}
+const saveV=()=>{try{GOODV&&localStorage.setItem('gld-voix',GOODV);localStorage.setItem('gld-voix-ko',JSON.stringify([...BADV]))}catch(_){}};
+function frVoices(){
+  const vs=window.speechSynthesis.getVoices(),fr=vs.filter(v=>/^fr(-|_)FR/i.test(v.lang)),o=[];
+  const add=v=>{if(v&&!o.includes(v)&&!BADV.has(v.name))o.push(v)};
+  add(fr.find(v=>v.name===GOODV));
+  fr.filter(v=>/natural/i.test(v.name)&&/denise|vivienne|eloise/i.test(v.name)).forEach(add);
+  fr.filter(v=>/natural|online/i.test(v.name)).forEach(add);
+  fr.filter(v=>/google/i.test(v.name)).forEach(add);
+  fr.filter(v=>v.localService).forEach(add);fr.forEach(add);
+  vs.filter(v=>/^fr/i.test(v.lang)).forEach(add);
+  return o;
 }
+function speak(text,rate,done,onstart){
+  const sy=window.speechSynthesis,m=$('#msg');
+  const fin=ok=>{speaking=false;done&&done(ok)};
+  if(!sy){if(m)m.textContent='La lecture à voix haute n’est pas disponible sur ce navigateur. Utilise Edge ou Chrome.';fin(false);return}
+  const tok=++spkTok;sy.cancel();speaking=true;
+  const clean=text.replace(/[«»]/g,'').replace(/\s*\n+\s*/g,'. ');
+  const parts=(clean.match(/[^.!?]+[.!?]*/g)||[clean]).map(x=>x.trim()).filter(Boolean);
+  const go=()=>{
+    if(tok!==spkTok)return;
+    const cands=frVoices();cands.push(null); // null : voix par défaut du navigateur, en dernier recours
+    const attempt=k=>{
+      if(tok!==spkTok)return;
+      if(k>=cands.length){BADV.clear();saveV();if(m)m.innerHTML='<b>On n’entend rien ?</b> Vérifie que le son de l’ordinateur est allumé et que le casque est branché. Si ça ne marche toujours pas, préviens ton enseignant.';fin(false);return}
+      const v=cands[k];let started=false,idx=0;
+      const fail=()=>{if(tok!==spkTok||started)return;clearTimeout(t);if(v){BADV.add(v.name);saveV()}sy.cancel();setTimeout(()=>attempt(k+1),150)};
+      const t=setTimeout(fail,3000);
+      const next=()=>{
+        if(tok!==spkTok)return;
+        if(idx>=parts.length){fin(true);return}
+        const u=new SpeechSynthesisUtterance(parts[idx++]);u.lang='fr-FR';u.rate=rate;if(v)u.voice=v;
+        u.onstart=()=>{if(tok!==spkTok)return;if(!started){started=true;clearTimeout(t);if(v){GOODV=v.name;BADV.delete(v.name);saveV()}if(m&&/On n’entend rien/.test(m.textContent))m.textContent='';onstart&&onstart(v)}};
+        u.onend=()=>{if(tok!==spkTok)return;if(started)next();else fail()};
+        u.onerror=e=>{if(tok!==spkTok)return;if(!started)fail();else if(e.error!=='interrupted'&&e.error!=='canceled')next();else fin(true)};
+        try{sy.resume()}catch(_){}
+        sy.speak(u);
+      };
+      next();
+    };
+    attempt(0);
+  };
+  // Les voix se chargent parfois après l'ouverture de la page
+  if(sy.getVoices().length)go();
+  else{let w=false;const ok=()=>{if(w)return;w=true;go()};sy.addEventListener('voiceschanged',ok,{once:true});setTimeout(ok,1500)}
+}
+function stopSpeak(){spkTok++;speaking=false;window.speechSynthesis?.cancel()}
 
 function header(){$('#who').textContent=sess?(sess.role==='enseignant'?'Espace enseignant':sess.id):'';$('#logout').hidden=!sess}
 const loading=(t='Chargement…')=>{app.innerHTML=`<p class="loading">${esc(t)}</p>`};
@@ -310,7 +353,11 @@ async function login(){
     <label for="lpw">Mot de passe</label><input type="password" id="lpw">
     <p class="err" id="lerr" role="alert"></p>
     <button class="btn" type="submit" id="lgo" style="width:100%">Entrer</button>
-   </form></div></div>`;
+   </form>
+   <div class="card" style="margin-top:14px"><button class="btn ghost" type="button" id="tson" style="width:100%">🔊 Tester le son</button><p class="note" id="msg" aria-live="polite" style="margin:8px 0 0"></p></div></div></div>`;
+  $('#tson').onclick=()=>{const b=$('#tson');if(speaking)return;b.disabled=true;$('#msg').textContent='Test en cours…';
+    speak('Bonjour ! Le son fonctionne. Tu peux faire ta dictée.',.9,ok=>{b.disabled=false;if(ok&&/Test en cours/.test($('#msg').textContent))$('#msg').textContent='Le son fonctionne.'},
+      v=>{$('#msg').textContent=`Le son fonctionne. Voix utilisée : ${v?v.name:'voix par défaut du navigateur'}.`})};
   $('#lf').onsubmit=async e=>{e.preventDefault();
     const id=idFrom($('#lid').value),pw=$('#lpw').value.trim(),er=$('#lerr');
     if(!id){er.textContent='Identifiant inconnu. Exemple : eleveGLD07';return}
@@ -349,7 +396,7 @@ function student(){
     <p class="note" style="margin:10px 0 0"><b>${mine.filter(d=>last(d.id)).length} / ${mine.length}</b> dictées faites.</p><ul class="list">${mine.map((d,i)=>{const r=last(d.id),dom=d.t.split(' : ')[0],prev=i?mine[i-1].t.split(' : ')[0]:'';return `${dom!==prev&&d.t.includes(' : ')?`<li class="dom">${esc(dom)}</li>`:''}<li><button data-d="${esc(d.id)}" ${r?'data-done="1" disabled title="Dictée déjà faite"':''} aria-current="${!choosing&&cur&&d.id===cur.id}"><span>${esc(d.t.includes(' : ')?d.t.split(' : ').slice(1).join(' : '):d.t)}</span>${r?`<span class="pill">${r.score} %</span>`:'<span class="pill todo">à faire</span>'}</button></li>`}).join('')||'<li class="note">Aucune dictée pour ce niveau pour l’instant.</li>'}</ul>
    </aside>
    <section id="work"></section></div>`;
-  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{window.speechSynthesis?.cancel();choosing=false;cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
+  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{stopSpeak();choosing=false;cur=mine.find(d=>d.id===b.dataset.d);listens=0;heard=false;student()});
   if(P){correct(P.r,P.rid);$('#work').insertAdjacentHTML('afterbegin','<div class="card" role="status" style="margin-bottom:14px"><b>Tu n’as pas fini ta dernière correction.</b> Termine ton exercice pour passer à la dictée suivante.</div>')}
   else if(choosing&&mine.length)chooser();
   else if(cur)work(cfg);
@@ -397,9 +444,9 @@ function work(cfg){
   const dk='draft-'+sess.id+d.id;
   try{const dr=sessionStorage.getItem(dk);if(dr)$('#ans').value=dr}catch(_){}
   $('#ans').oninput=e=>{try{sessionStorage.setItem(dk,e.target.value)}catch(_){}};
-  $('#play').onclick=()=>{if(listens>=cfg.max||speaking)return;listens++;const p=$('#play');p.classList.add('on');
-    speak(d.x,cfg.rate,()=>{p.classList.remove('on');const first=!heard;heard=true;if(first&&cfg.sent){const v=$('#ans').value;work(cfg);$('#ans').value=v}});
-    $('#cnt').textContent=left();if(listens>=cfg.max)p.disabled=true};
+  $('#play').onclick=()=>{if(listens>=cfg.max||speaking)return;const p=$('#play');p.classList.add('on');
+    speak(d.x,cfg.rate,ok=>{p.classList.remove('on');if(!ok)return;const first=!heard;heard=true;if(first&&cfg.sent){const v=$('#ans').value;work(cfg);$('#ans').value=v}},
+      ()=>{listens++;$('#cnt').textContent=left();if(listens>=cfg.max)p.disabled=true})};
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>speak(sentences(d.x)[+b.dataset.s],cfg.rate*.9));
   $('#check').onclick=async()=>{const a=$('#ans').value.trim();if(!a){$('#msg').textContent='Ta feuille est vide : écris la dictée avant de corriger.';return}
     const btn=$('#check');btn.disabled=true;$('#msg').textContent='Correction en cours…';
@@ -418,7 +465,7 @@ function work(cfg){
 }
 
 function correct(r,rid){
-  window.speechSynthesis?.cancel();
+  stopSpeak();
   const d=cur,col=c=>`style="color:var(--c-${c})"`;
   const html=r.ops.map(o=>{const sp=(o.w??o.s);const pre=/^[.,]$/.test(sp)?'':' ';
     if(o.k==='ok')return pre+`<span class="w">${esc(o.w)}</span>`;
@@ -717,7 +764,7 @@ function passwords(S){
     try{await rpc('set_passwords',{tok:T(),pwds:{enseignant:v}});$('#tpw').value='';$('#terr').textContent='Mot de passe changé.'}catch(e){$('#terr').textContent=e.message}};
 }
 
-$('#logout').onclick=async()=>{window.speechSynthesis?.cancel();const t=T();sess=null;keep();ME=null;choosing=true;TD=null;cur=null;sel=null;render();try{await rpc('logout',{tok:t})}catch(e){}};
+$('#logout').onclick=async()=>{stopSpeak();const t=T();sess=null;keep();ME=null;choosing=true;TD=null;cur=null;sel=null;render();try{await rpc('logout',{tok:t})}catch(e){}};
 window.speechSynthesis?.getVoices();
 render();
 }
